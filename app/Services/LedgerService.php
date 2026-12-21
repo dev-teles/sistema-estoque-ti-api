@@ -41,14 +41,15 @@ class LedgerService
         });
     }
 
-    public function reservar(Item $item, int $quantidade, string $solicitante, ?string $observacao = null): Reserva
+    public function reservar(Item $item, int $quantidade, string $solicitante, ?string $observacao = null, ?int $auvoTaskId = null): Reserva
     {
-        return DB::transaction(function () use ($item, $quantidade, $solicitante, $observacao) {
+        return DB::transaction(function () use ($item, $quantidade, $solicitante, $observacao, $auvoTaskId) {
             $this->garantirSemAuditoria($item);
 
             $reserva = Reserva::forceCreate([
                 'item_id' => $item->id,
                 'user_id' => $this->userId(),
+                'auvo_task_id' => $auvoTaskId,
                 'solicitante' => $solicitante,
                 'quantidade' => $quantidade,
                 'status' => Reserva::STATUS_RESERVADO,

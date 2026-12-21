@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\MovimentacaoResource;
 use App\Models\Movimentacao;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Validation\Rule;
@@ -33,11 +34,12 @@ class MovimentacaoController extends Controller
                 $query->where($filtro, $valor);
             }
         }
+        $fuso = config('estoque.fuso_horario');
         if ($inicio = $request->query('data_inicio')) {
-            $query->where('created_at', '>=', $inicio.' 00:00:00');
+            $query->where('created_at', '>=', CarbonImmutable::parse($inicio, $fuso)->startOfDay()->utc());
         }
         if ($fim = $request->query('data_fim')) {
-            $query->where('created_at', '<=', $fim.' 23:59:59');
+            $query->where('created_at', '<=', CarbonImmutable::parse($fim, $fuso)->endOfDay()->utc());
         }
 
         return MovimentacaoResource::collection($query->paginate($this->perPage($request, 25)));

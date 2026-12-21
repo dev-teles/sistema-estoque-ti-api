@@ -50,7 +50,7 @@ class NotaFiscalController extends Controller
             'observacao' => ['nullable', 'string', 'max:255'],
             'itens' => ['nullable', 'array', 'max:200'],
             'itens.*.item_id' => ['required', 'distinct', $this->existe('itens', true)],
-            'itens.*.quantidade' => ['required', 'integer', 'min:1'],
+            'itens.*.quantidade' => ['required', 'integer', 'min:1', 'max:1000000'],
             'itens.*.valor_unitario' => ['nullable', 'numeric', 'min:0'],
         ], [
             'numero.unique' => 'Já existe uma nota fiscal com este número para o fornecedor.',

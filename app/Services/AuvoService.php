@@ -27,7 +27,7 @@ class AuvoService
 
     private function http(): PendingRequest
     {
-        return Http::timeout(15)->withoutVerifying();
+        return Http::timeout(15)->withOptions(['verify' => config('services.auvo.ca_bundle') ?: true]);
     }
 
     /** Autentica na API v2 do Auvo e armazena o accessToken em cache por 25 minutos. */
@@ -58,6 +58,11 @@ class AuvoService
     public function buscarTarefa(int $id): array
     {
         if (! $this->credenciaisConfiguradas()) {
+            // Dados fictícios só em desenvolvimento: em produção seriam gravados como solicitantes reais.
+            if (! app()->environment(['local', 'testing'])) {
+                throw new RegraNegocioException('Integração com o Auvo não configurada. Preencha os dados manualmente.', 503);
+            }
+
             $exemplos = [
                 0 => ['solicitante' => 'Lucas Almeida', 'resumo' => 'Substituição de periféricos na estação de trabalho'],
                 1 => ['solicitante' => 'Mariana Costa', 'resumo' => 'Instalação de ponto de rede e patch cord Cat6'],

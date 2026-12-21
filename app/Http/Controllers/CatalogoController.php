@@ -16,7 +16,9 @@ class CatalogoController extends Controller
     {
         $query = Item::with(['categoria:id,nome', 'estoque'])->orderBy('nome');
 
-        if ($request->boolean('incluir_inativos')) {
+        if ($request->boolean('apenas_inativos')) {
+            $query->onlyTrashed();
+        } elseif ($request->boolean('incluir_inativos')) {
             $query->withTrashed();
         }
         if ($busca = $request->query('search')) {

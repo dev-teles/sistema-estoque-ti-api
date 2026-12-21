@@ -169,10 +169,12 @@ class SanitizeInput
 
         // 2. Remove blocos <script>/<style> completos (incluindo o seu conteúdo interno) e quaisquer outras tags HTML
         $clean = (string) preg_replace('#<(script|style|iframe|object|embed)\b[^>]*>.*?</\1>#is', '', $clean);
-        $clean = strip_tags($clean);
+        //    (strip_tags apagaria textos legítimos como "Fonte <500W"; aqui só o que parece tag é removido)
+        $clean = (string) preg_replace(['#<!--.*?-->#s', '#</?[a-z][^>]*>#i'], '', $clean);
+        $clean = (string) preg_replace('#<+(?=[a-z/!?])#i', '', $clean);
 
         // 3. Neutraliza pseudo-protocolos executáveis e event handlers inline
-        $clean = (string) preg_replace('/\b(?:javascript|vbscript|data)\s*:/i', '', $clean);
+        $clean = (string) preg_replace('/\b(?:(?:javascript|vbscript)\s*:|data\s*:(?=\s*(?:text|image|application|audio|video|font)\/))/i', '', $clean);
         $clean = (string) preg_replace('/\bon[a-z]+\s*=/i', '', $clean);
 
         return trim($clean);

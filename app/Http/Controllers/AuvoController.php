@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Concerns\HasRowLevelSecurity;
 use App\Models\Item;
 use App\Models\LogAcesso;
+use App\Models\Reserva;
 use App\Models\User;
 use App\Services\AuvoService;
 use App\Services\LedgerService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -53,27 +55,48 @@ class AuvoController extends Controller
         }
 
         $dados = $request->validate([
-            'taskID' => ['required', 'integer'],
+            'taskID' => ['required', 'integer', 'min:1'],
             'customerDescription' => ['nullable', 'string', 'max:150'],
             'orientation' => ['nullable', 'string', 'max:255'],
             'item_id' => ['required', 'exists:itens,id'],
-            'quantidade' => ['nullable', 'integer', 'min:1'],
+            'quantidade' => ['nullable', 'integer', 'min:1', 'max:1000000'],
         ]);
 
         $item = Item::findOrFail($dados['item_id']);
         $cliente = $dados['customerDescription'] ?? 'Solicitante Auvo';
         $solicitante = "{$cliente} (Tarefa Auvo #{$dados['taskID']})";
 
-        $reserva = $this->ledger->reservar(
-            $item,
-            (int) ($dados['quantidade'] ?? 1),
-            $solicitante,
-            $dados['orientation'] ?? "Criado via Webhook Auvo (Tarefa #{$dados['taskID']})"
-        );
+        $buscarExistente = fn () => Reserva::where('auvo_task_id', $dados['taskID'])->where('item_id', $item->id)->first();
+
+        // O Auvo reenvia notificações: a mesma tarefa + item devolve a reserva já criada.
+        if ($existente = $buscarExistente()) {
+            return $this->reservaExistente($existente);
+        }
+
+        try {
+            $reserva = $this->ledger->reservar(
+                $item,
+                (int) ($dados['quantidade'] ?? 1),
+                $solicitante,
+                $dados['orientation'] ?? "Criado via Webhook Auvo (Tarefa #{$dados['taskID']})",
+                (int) $dados['taskID']
+            );
+        } catch (UniqueConstraintViolationException $e) {
+            // Dois envios simultâneos: o outro venceu a corrida.
+            return $this->reservaExistente($buscarExistente() ?? throw $e);
+        }
 
         return response()->json([
             'message' => 'Reserva criada a partir da tarefa do Auvo.',
             'reserva_id' => $reserva->id,
         ], 201);
+    }
+
+    private function reservaExistente(Reserva $reserva): JsonResponse
+    {
+        return response()->json([
+            'message' => 'Reserva já registada para esta tarefa do Auvo.',
+            'reserva_id' => $reserva->id,
+        ]);
     }
 }

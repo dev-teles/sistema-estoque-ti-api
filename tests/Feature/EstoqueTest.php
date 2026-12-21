@@ -7,6 +7,7 @@ use App\Models\Item;
 use App\Models\Movimentacao;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use LogicException;
 use Tests\TestCase;
 
@@ -231,6 +232,61 @@ class EstoqueTest extends TestCase
 
         $this->postJson("/api/auditorias/{$auditoria}/finalizar")->assertOk()->assertJsonPath('ajustes', []);
         $this->assertSame(15, $this->item->estoque()->first()->saldo_fisico);
+    }
+
+    public function test_relatorios_usam_o_fuso_horario_local(): void
+    {
+        $this->actingAs($this->gestor(), 'jwt');
+        $this->travelTo(Carbon::parse('2026-11-30 22:30', 'America/Sao_Paulo')->utc());
+        $this->postJson('/api/estoque/entrada', ['item_id' => $this->item->id, 'quantidade' => 7])->assertCreated();
+
+        $this->getJson('/api/relatorios/mensal')->assertJsonPath('data.mes', '2026-11')
+            ->assertJsonPath('data.periodo.inicio', '2026-11-01')->assertJsonPath('data.periodo.fim', '2026-11-30')
+            ->assertJsonPath('data.totais.entradas', 7);
+        $this->getJson('/api/relatorios/mensal?mes=2026-12')->assertJsonPath('data.totais.entradas', 0)
+            ->assertJsonPath('data.totais.saldo_inicial', 7);
+        $this->getJson('/api/movimentacoes?data_inicio=2026-11-30&data_fim=2026-11-30')->assertJsonCount(1, 'data');
+        $this->getJson('/api/movimentacoes?data_inicio=2026-12-01')->assertJsonCount(0, 'data');
+    }
+
+    public function test_lista_de_compras_ignora_saidas_estornadas(): void
+    {
+        $this->actingAs($this->gestor(), 'jwt');
+        $this->item->update(['lead_time_dias' => 60]);
+        $this->postJson('/api/estoque/entrada', ['item_id' => $this->item->id, 'quantidade' => 400]);
+        $saida = $this->postJson('/api/estoque/saida', ['item_id' => $this->item->id, 'quantidade' => 300, 'motivo' => 'consumo'])->json('data.id');
+        $this->getJson('/api/relatorios/criticos')->assertJsonPath('data.0.consumo_medio_diario', 10);
+
+        $this->postJson('/api/estoque/estorno', ['movimentacao_id' => $saida, 'justificativa' => 'lançada por engano'])->assertCreated();
+
+        $this->getJson('/api/relatorios/criticos')->assertJsonCount(0, 'data');
+    }
+
+    public function test_sanitizacao_preserva_textos_legitimos(): void
+    {
+        $this->actingAs($this->gestor(), 'jwt');
+        $salvar = fn (string $nome) => $this->postJson('/api/catalogo', ['nome' => $nome, 'categoria_id' => $this->categoria->id, 'quantidade_minima' => 1])->assertCreated()->json('data.nome');
+
+        foreach (['Fonte <500W 80 Plus', 'Cabo > 2m e < 5m', 'Garantia até a data: 10/12/2027'] as $texto) {
+            $this->assertSame($texto, $salvar($texto));
+        }
+
+        foreach (['<b>Mouse</b>', 'Mouse <img src=x', 'Mouse <<script>x</script>', 'Mouse data:text/html,oi', 'Mouse <!-- x -->'] as $texto) {
+            $salvo = $salvar($texto);
+            $this->assertStringContainsString('Mouse', $salvo);
+            $this->assertDoesNotMatchRegularExpression('#<[a-z/!]|data:#i', $salvo);
+        }
+    }
+
+    public function test_catalogo_lista_apenas_inativos_para_restauracao(): void
+    {
+        $this->actingAs($this->gestor(), 'jwt');
+        $outro = Item::create(['categoria_id' => $this->categoria->id, 'nome' => 'Webcam', 'quantidade_minima' => 1]);
+        $this->deleteJson("/api/catalogo/{$outro->id}")->assertOk();
+
+        $this->getJson('/api/catalogo?apenas_inativos=1')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $outro->id);
+        $this->postJson("/api/catalogo/{$outro->id}/restaurar")->assertOk();
+        $this->getJson('/api/catalogo?apenas_inativos=1')->assertJsonCount(0, 'data');
     }
 
     public function test_movimentacoes_sao_imutaveis(): void

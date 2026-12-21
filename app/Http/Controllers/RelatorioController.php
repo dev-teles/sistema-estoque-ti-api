@@ -19,16 +19,19 @@ class RelatorioController extends Controller
     {
         $request->validate(['mes' => ['nullable', 'date_format:Y-m']]);
 
-        $inicio = CarbonImmutable::createFromFormat('Y-m-d', ($request->query('mes') ?? now()->format('Y-m')).'-01')->startOfDay();
+        $fuso = config('estoque.fuso_horario');
+        $inicio = CarbonImmutable::createFromFormat('Y-m-d', ($request->query('mes') ?? now($fuso)->format('Y-m')).'-01', $fuso)->startOfDay();
         $fim = $inicio->endOfMonth();
+        // Limites do mês local convertidos para UTC, como `created_at` é gravado.
+        [$inicioUtc, $fimUtc] = [$inicio->utc(), $fim->utc()];
 
         // Saldo inicial = saldo após o último lançamento anterior ao mês (ids são cronológicos: append-only).
         $saldosIniciais = Movimentacao::query()
-            ->whereIn('id', Movimentacao::query()->selectRaw('MAX(id)')->where('created_at', '<', $inicio)->groupBy('item_id'))
+            ->whereIn('id', Movimentacao::query()->selectRaw('MAX(id)')->where('created_at', '<', $inicioUtc)->groupBy('item_id'))
             ->pluck('saldo_fisico_apos', 'item_id');
 
         $agregados = Movimentacao::query()
-            ->whereBetween('created_at', [$inicio, $fim])
+            ->whereBetween('created_at', [$inicioUtc, $fimUtc])
             ->groupBy('item_id')
             ->selectRaw(
                 'item_id,
@@ -75,7 +78,7 @@ class RelatorioController extends Controller
             ->map(fn ($l) => collect($l)->except('_relevante')->all())
             ->values();
 
-        $notas = NotaFiscal::whereBetween('created_at', [$inicio, $fim])->count();
+        $notas = NotaFiscal::whereBetween('created_at', [$inicioUtc, $fimUtc])->count();
 
         return response()->json(['data' => [
             'mes' => $inicio->format('Y-m'),
@@ -104,6 +107,7 @@ class RelatorioController extends Controller
 
         $consumo = Movimentacao::query()
             ->where('tipo', Movimentacao::TIPO_SAIDA)
+            ->whereDoesntHave('estornos') // saída lançada por engano não é consumo
             ->where('created_at', '>=', now()->subDays($janela))
             ->groupBy('item_id')
             ->selectRaw('item_id, SUM(-delta_fisico) AS total')
