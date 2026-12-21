@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\LedgerService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
+use RuntimeException;
 
 /**
  * Dados de demonstração do Estoque de TI. Senha de todos os utilizadores: "password".
@@ -22,6 +23,10 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->isProduction()) {
+            throw new RuntimeException('Dados de demonstração usam senha pública e não podem ser criados em produção. Use `php artisan estoque:criar-admin`.');
+        }
+
         User::forceCreate(['name' => 'Admin TI', 'email' => 'admin@estoque.local', 'password' => 'password', 'role' => Role::Admin]);
         $gestorTi = User::forceCreate(['name' => 'Gestora de TI', 'email' => 'gestor.ti@estoque.local', 'password' => 'password', 'role' => Role::Gestor]);
         $operTi = User::forceCreate(['name' => 'Operador de Suporte TI', 'email' => 'operador.ti@estoque.local', 'password' => 'password', 'role' => Role::Operador]);

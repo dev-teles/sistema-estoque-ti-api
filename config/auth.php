@@ -22,4 +22,11 @@ return [
         ],
     ],
 
+    // Usado apenas por `estoque:criar-admin`, quando ainda não existe nenhum utilizador.
+    'admin_inicial' => [
+        'name' => env('ADMIN_NAME', 'Admin TI'),
+        'email' => env('ADMIN_EMAIL'),
+        'password' => env('ADMIN_PASSWORD'),
+    ],
+
 ];

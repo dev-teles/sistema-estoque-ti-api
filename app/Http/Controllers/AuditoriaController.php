@@ -103,15 +103,23 @@ class AuditoriaController extends Controller
             'contagens.*.quantidade_contada' => ['required', 'integer', 'min:0', 'max:1000000'],
         ], ['contagens.*.item_id.exists' => 'Item não pertence à categoria auditada.']);
 
-        foreach ($dados['contagens'] as $linha) {
-            $contagem = AuditoriaContagem::firstOrNew([
-                'auditoria_id' => $auditoria->id,
-                'item_id' => $linha['item_id'],
-            ]);
-            $contagem->quantidade_contada = $linha['quantidade_contada'];
-            $contagem->user_id = $request->user()->id;
-            $contagem->save();
-        }
+        DB::transaction(function () use ($dados, $auditoria, $request) {
+            $this->garantirEmAndamento(Auditoria::whereKey($auditoria->id)->lockForUpdate()->firstOrFail());
+
+            foreach ($dados['contagens'] as $linha) {
+                // Fotografa o saldo no momento da contagem: entradas posteriores não podem virar divergência.
+                $estoque = $this->ledger->bloquearSaldo(Item::findOrFail($linha['item_id']));
+                $contagem = AuditoriaContagem::firstOrNew([
+                    'auditoria_id' => $auditoria->id,
+                    'item_id' => $linha['item_id'],
+                ]);
+                $contagem->forceFill([
+                    'quantidade_contada' => $linha['quantidade_contada'],
+                    'saldo_sistema' => $estoque->saldo_fisico,
+                    'user_id' => $request->user()->id,
+                ])->save();
+            }
+        });
 
         return response()->json(['message' => 'Contagem registada.', 'total_contado' => $auditoria->contagens()->count()]);
     }
@@ -126,7 +134,7 @@ class AuditoriaController extends Controller
             ->orderBy('nome')->get()
             ->map(function (Item $item) use ($contagens) {
                 $c = $contagens->get($item->id);
-                $sistema = $item->estoque?->saldo_fisico ?? 0;
+                $sistema = $c?->saldo_sistema ?? $item->estoque?->saldo_fisico ?? 0;
 
                 return [
                     'item_id' => $item->id,
@@ -163,15 +171,18 @@ class AuditoriaController extends Controller
             foreach ($auditoria->contagens()->get() as $contagem) {
                 $item = Item::withTrashed()->findOrFail($contagem->item_id);
                 $estoque = $this->ledger->bloquearSaldo($item);
-                $diferenca = $contagem->quantidade_contada - $estoque->saldo_fisico;
+                // Contagens anteriores a esta regra não têm a fotografia do saldo: usa o saldo atual.
+                $saldoNaContagem = $contagem->saldo_sistema ?? $estoque->saldo_fisico;
+                $diferenca = $contagem->quantidade_contada - $saldoNaContagem;
+                $saldoFinal = $estoque->saldo_fisico + $diferenca;
 
-                if ($contagem->quantidade_contada < $estoque->saldo_reservado) {
+                if ($saldoFinal < $estoque->saldo_reservado) {
                     throw new RegraNegocioException(
-                        "\"{$item->nome}\": contagem ({$contagem->quantidade_contada}) inferior ao reservado ({$estoque->saldo_reservado}). Cancele reservas antes de finalizar."
+                        "\"{$item->nome}\": saldo após o ajuste ({$saldoFinal}) inferior ao reservado ({$estoque->saldo_reservado}). Cancele reservas antes de finalizar."
                     );
                 }
 
-                $contagem->forceFill(['saldo_sistema' => $estoque->saldo_fisico, 'diferenca' => $diferenca])->save();
+                $contagem->forceFill(['saldo_sistema' => $saldoNaContagem, 'diferenca' => $diferenca])->save();
 
                 if ($diferenca !== 0) {
                     $this->ledger->ajusteAuditoria($item, $diferenca, $auditoria);

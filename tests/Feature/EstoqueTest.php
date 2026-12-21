@@ -191,6 +191,48 @@ class EstoqueTest extends TestCase
             ->assertCreated();
     }
 
+    private function contar(int $auditoria, int $quantidade): void
+    {
+        $this->postJson("/api/auditorias/{$auditoria}/contagem", [
+            'contagens' => [['item_id' => $this->item->id, 'quantidade_contada' => $quantidade]],
+        ])->assertOk();
+    }
+
+    public function test_auditoria_preserva_entradas_registadas_depois_da_contagem(): void
+    {
+        $this->actingAs($this->gestor(), 'jwt');
+        $entrada = fn (int $q) => $this->postJson('/api/estoque/entrada', ['item_id' => $this->item->id, 'quantidade' => $q])->assertCreated();
+        $entrada(10);
+        $auditoria = $this->postJson('/api/auditorias/iniciar', ['categoria_id' => $this->categoria->id])->json('data.id');
+
+        $this->contar($auditoria, 8); // faltam 2
+        $entrada(5);
+
+        $this->getJson("/api/auditorias/{$auditoria}/reconciliacao")
+            ->assertJsonPath('data.itens.0.saldo_sistema', 10)
+            ->assertJsonPath('data.itens.0.diferenca', -2);
+        $this->postJson("/api/auditorias/{$auditoria}/finalizar")->assertOk()->assertJsonPath('ajustes.0.diferenca', -2);
+
+        $this->assertSame(13, $this->item->estoque()->first()->saldo_fisico);
+        $this->getJson("/api/auditorias/{$auditoria}")
+            ->assertJsonPath('data.itens.0.saldo_sistema', 10)
+            ->assertJsonPath('data.itens.0.diferenca', -2);
+    }
+
+    public function test_recontagem_usa_o_saldo_do_momento_da_nova_contagem(): void
+    {
+        $this->actingAs($this->gestor(), 'jwt');
+        $this->postJson('/api/estoque/entrada', ['item_id' => $this->item->id, 'quantidade' => 10]);
+        $auditoria = $this->postJson('/api/auditorias/iniciar', ['categoria_id' => $this->categoria->id])->json('data.id');
+
+        $this->contar($auditoria, 10);
+        $this->postJson('/api/estoque/entrada', ['item_id' => $this->item->id, 'quantidade' => 5]);
+        $this->contar($auditoria, 15);
+
+        $this->postJson("/api/auditorias/{$auditoria}/finalizar")->assertOk()->assertJsonPath('ajustes', []);
+        $this->assertSame(15, $this->item->estoque()->first()->saldo_fisico);
+    }
+
     public function test_movimentacoes_sao_imutaveis(): void
     {
         $this->actingAs($this->operador(), 'jwt');

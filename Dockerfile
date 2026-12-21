@@ -14,6 +14,9 @@ RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoload
     && sed -i 's/\r$//' docker/start.sh \
     && chmod +x docker/start.sh
 
+# O balanceador do Render acede ao container pela rede privada; só ele pode informar X-Forwarded-*
+ENV TRUSTED_PROXIES=private_ranges
+
 EXPOSE 10000
 
 CMD ["./docker/start.sh"]

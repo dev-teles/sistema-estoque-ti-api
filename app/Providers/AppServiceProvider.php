@@ -43,6 +43,8 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('auth', fn (Request $request) => [
             Limit::perMinute(5)->by($request->ip().'|'.strtolower((string) $request->input('email'))),
             Limit::perMinute(15)->by('auth_ip:'.$request->ip()),
+            // Por conta, sem depender do IP: vale mesmo com muitos IPs ou proxy mal configurado.
+            Limit::perMinute(10)->by('auth_conta:'.strtolower((string) $request->input('email'))),
         ]);
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)->by($request->user()?->id ?: $request->ip()));
         RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute(20)->by('webhook_ip:'.$request->ip()));
