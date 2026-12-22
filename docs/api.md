@@ -235,7 +235,7 @@ A baixa da entrega vai para o `clinica_id` enviado ou, sem ele, para a clínica 
 
 | Método | Rota | Perfil | Descrição |
 | --- | --- | --- | --- |
-| `GET` | `/equipamentos?search=&tipo=&setor=&status=&sem_responsavel=1` | todos | Lista paginada. Traz também `setores`, com todos os setores em uso |
+| `GET` | `/equipamentos?search=&tipo=&setor=&clinica_id=&status=&sem_responsavel=1` | todos | Lista paginada, com o local em `clinica`. Traz também `setores`, com todos os setores em uso. A busca também procura pelo nome da clínica |
 | `POST` | `/equipamentos` | todos | Cria. Responde `201` |
 | `PUT` | `/equipamentos/{id}` | todos | Edita. Envie todos os campos obrigatórios |
 | `DELETE` | `/equipamentos/{id}` | gestor, admin | Exclui em definitivo |
@@ -249,14 +249,15 @@ Campos:
 | `tipo` | Obrigatório: `notebook`, `impressora` ou `outro` |
 | `modelo` | Obrigatório, até 150 caracteres |
 | `patrimonio` | Obrigatório, 4 dígitos, único |
-| `setor` | Obrigatório, até 100 caracteres |
+| `clinica_id` | Obrigatório: a Sede ou uma clínica ativa. Quem já está numa clínica desativada pode continuar nela |
+| `setor` | Até 100 caracteres. Obrigatório na Sede; numa clínica fica vazio (`Setor do prédio só vale para a Sede.`) |
 | `status` | Obrigatório: `em_uso`, `disponivel`, `manutencao` ou `baixado` |
-| `pessoa` | Opcional, até 150 caracteres |
+| `pessoa` | Opcional, até 150 caracteres. Numa clínica, é a supervisora |
 | `numero_serie` | Opcional, até 100 caracteres |
 | `observacao` | Opcional, até 500 caracteres |
 | `item_id` | Opcional, item do catálogo relacionado |
 
-`sem_responsavel=1` traz os equipamentos em uso e sem pessoa que são notebooks ou estão em "Sem setor".
+`sem_responsavel=1` traz os equipamentos em uso e sem pessoa (ou supervisora) que são notebooks ou estão em "Sem setor".
 
 ### Importação
 

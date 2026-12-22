@@ -139,6 +139,7 @@ A planilha precisa ser `.xlsx`, ter até 2 MB e 2.000 equipamentos, com as colun
 - Se a célula de setor traz setor e pessoa juntos, o sistema separa os dois. O que ele não reconhece entra em "Sem setor", com aviso na prévia.
 - Patrimônio repetido, já cadastrado ou inválido é ignorado, com o motivo.
 - A gravação é única: entram todos os equipamentos novos ou nenhum.
+- Tudo entra na Sede Grupo RioMais. Para levar um equipamento a uma clínica, edite-o depois.
 
 ## Segurança
 

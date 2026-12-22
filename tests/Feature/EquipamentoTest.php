@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Clinica;
 use App\Models\Equipamento;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -85,7 +86,7 @@ class EquipamentoTest extends TestCase
 
     private function novo(array $dados = []): array
     {
-        return $dados + ['tipo' => 'notebook', 'modelo' => 'NOTEBOOK HP', 'patrimonio' => '2136', 'setor' => 'RH', 'status' => 'em_uso'];
+        return $dados + ['tipo' => 'notebook', 'modelo' => 'NOTEBOOK HP', 'patrimonio' => '2136', 'setor' => 'RH', 'status' => 'em_uso', 'clinica_id' => Clinica::where('sede', true)->value('id')];
     }
 
     public function test_previa_mostra_o_resultado_sem_gravar(): void
@@ -131,6 +132,20 @@ class EquipamentoTest extends TestCase
             ['Sem setor', 'Izabela Souza'], ['Jurídico', 'LEO'], ['Recepção', null], ['Sem setor', 'VENDASUL'],
         ], array_map(fn ($l) => [$l['setor'], $l['pessoa']], $data['novos']));
         $this->assertStringContainsString('Izabela Souza, VENDASUL', $data['avisos'][0]);
+    }
+
+    public function test_importacao_grava_tudo_na_sede(): void
+    {
+        $this->entrar('gestor');
+        // Equipamento de clínica (sem setor) não atrapalha a leitura dos setores da planilha.
+        $clinica = Clinica::create(['nome' => 'SupraMed Centro']);
+        $this->postJson('/api/equipamentos', $this->novo(['patrimonio' => '5000', 'setor' => null, 'pessoa' => 'Patrícia Gomes', 'clinica_id' => $clinica->id]))
+            ->assertCreated();
+
+        $this->post('/api/equipamentos/importar', ['arquivo' => $this->planilhaDaEquipe()])
+            ->assertOk()->assertJsonPath('data.importados', 3);
+
+        $this->assertSame(3, Equipamento::where('clinica_id', Clinica::where('sede', true)->value('id'))->count());
     }
 
     public function test_importa_e_repetir_nao_duplica_nem_sobrescreve(): void
