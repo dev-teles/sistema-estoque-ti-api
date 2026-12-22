@@ -5,7 +5,7 @@ Referência de todas as rotas, definidas em [`routes/api.php`](../routes/api.php
 - **Base:** `/api`
 - **Formato:** JSON. A importação de equipamentos é a exceção e recebe `multipart/form-data`.
 - **Datas:** ISO 8601 em UTC. Filtros por dia ou mês usam o horário de São Paulo.
-- **Perfis:** `operador`, `gestor` e `admin`. Nas tabelas, "todos" significa qualquer usuário logado.
+- **Perfis:** `gestor` (Operador de TI) e `admin`. O antigo perfil `operador` não existe mais. Nas tabelas, "todos" significa qualquer usuário logado.
 
 ## Autenticação
 
@@ -71,7 +71,7 @@ Resposta do login:
     "name": "Ana Souza",
     "email": "ana@exemplo.com",
     "role": "gestor",
-    "role_label": "Gestor de TI",
+    "role_label": "Operador de TI",
     "ativo": true,
     "ultimo_login_em": "2026-12-22T12:00:00+00:00",
     "created_at": "2026-11-05T12:00:00+00:00"
@@ -108,6 +108,18 @@ Desativar uma conta ou trocar a senha dela encerra as sessões. Ao trocar a pró
 | `POST` | `/categorias` | gestor, admin | `{ nome, descricao }`. Nome único. Responde `201` |
 | `PUT` | `/categorias/{id}` | gestor, admin | Mesmos campos |
 
+## Clínicas
+
+A clínica (ou a Sede) é o destino das baixas. A Sede vem cadastrada (`sede: true`), aparece primeiro e não pode ser desativada. Clínicas não são excluídas: o histórico aponta para elas.
+
+| Método | Rota | Perfil | Descrição |
+| --- | --- | --- | --- |
+| `GET` | `/clinicas` | todos | Só as ativas, Sede primeiro e depois por nome. `todas=1` inclui as desativadas |
+| `POST` | `/clinicas` | gestor, admin | `{ nome, endereco, ativa }`. Nome único, até 150 caracteres. Responde `201` |
+| `PUT` | `/clinicas/{id}` | gestor, admin | Mesmos campos. Desativar a Sede dá `422` |
+
+Cada clínica: `{ id, nome, endereco, ativa, sede }`.
+
 ## Itens
 
 | Método | Rota | Perfil | Descrição |
@@ -137,7 +149,7 @@ Campos de criar e editar:
 | --- | --- | --- | --- |
 | `GET` | `/estoque?search=&categoria_id=&status=&sort=` | todos | Saldos, paginado. `status`: `regular`, `alerta` ou `critico`. `sort`: `nome`, `saldo` ou `status` |
 | `POST` | `/estoque/entrada` | todos | `{ item_id, quantidade, nota_fiscal_id, valor_unitario, justificativa }`. Só os dois primeiros são obrigatórios |
-| `POST` | `/estoque/saida` | todos | `{ item_id, quantidade, motivo, destino, justificativa }` |
+| `POST` | `/estoque/saida` | todos | `{ item_id, quantidade, motivo, clinica_id, destino, justificativa }` |
 | `POST` | `/estoque/estorno` | gestor, admin | `{ movimentacao_id, justificativa }`, com justificativa de 10 a 500 caracteres |
 
 Os três `POST` respondem `201` com a movimentação criada.
@@ -146,9 +158,11 @@ Na saída, `motivo` é obrigatório:
 
 | `motivo` | Exige também |
 | --- | --- |
-| `consumo` | nada |
-| `transferencia` | `destino` |
-| `dano` | `justificativa` |
+| `consumo` | `clinica_id` |
+| `transferencia` | `clinica_id` |
+| `dano` | `justificativa` (`clinica_id` opcional) |
+
+`clinica_id` precisa ser de uma clínica ativa. `destino` (setor/pessoa) é sempre opcional, mas setor do prédio (`"Setor: ..."`) só vale para a Sede: numa clínica responde `422` em `destino`. O mesmo vale para o `solicitante` da reserva.
 
 Saída maior que o saldo disponível:
 
@@ -159,13 +173,13 @@ Saída maior que o saldo disponível:
 }
 ```
 
-O estorno desfaz uma entrada ou saída inteira, uma única vez.
+O estorno desfaz uma entrada ou saída inteira, uma única vez, e herda a clínica da original.
 
 ## Movimentações
 
 `GET /movimentacoes` (todos): histórico paginado, do mais recente para o mais antigo. Somente leitura.
 
-Filtros: `item_id`, `user_id`, `reserva_id`, `nota_fiscal_id`, `auditoria_id`, `tipo`, `data_inicio` e `data_fim` (`AAAA-MM-DD`).
+Filtros: `item_id`, `user_id`, `reserva_id`, `nota_fiscal_id`, `auditoria_id`, `clinica_id`, `tipo`, `data_inicio` e `data_fim` (`AAAA-MM-DD`).
 
 | `tipo` | Efeito |
 | --- | --- |
@@ -192,6 +206,8 @@ Exemplo:
   "item": { "id": 1, "nome": "Mouse USB óptico", "unidade_medida": "un" },
   "user": { "id": 1, "name": "Ana Souza" },
   "nota_fiscal": null,
+  "clinica_id": 1,
+  "clinica": { "id": 1, "nome": "Sede Grupo RioMais" },
   "reserva_id": null,
   "auditoria_id": null,
   "movimentacao_estornada_id": null,
@@ -207,11 +223,13 @@ Exemplo:
 | Método | Rota | Perfil | Descrição |
 | --- | --- | --- | --- |
 | `GET` | `/reservas?status=&search=` | todos | Lista paginada. `status`: `reservado` (padrão), `entregue`, `cancelado` ou `todas` |
-| `POST` | `/reservas` | todos | `{ item_id, quantidade, solicitante, observacao }`. Observação opcional. Responde `201` |
-| `POST` | `/reservas/{id}/confirmar` | todos | Entrega e dá baixa no saldo físico |
+| `POST` | `/reservas` | todos | `{ item_id, quantidade, solicitante, clinica_id, observacao }`. Observação opcional. Responde `201` |
+| `POST` | `/reservas/{id}/confirmar` | todos | `{ clinica_id }`, opcional. Entrega e dá baixa no saldo físico |
 | `POST` | `/reservas/{id}/cancelar` | todos | `{ justificativa }`, opcional. Libera a quantidade reservada |
 
 Reserva já entregue ou cancelada não muda mais (`422`).
+
+A baixa da entrega vai para o `clinica_id` enviado ou, sem ele, para a clínica da reserva. Reservas criadas pelo webhook do Auvo não têm clínica: confirmar sem `clinica_id` dá `422` ("Informe a clínica para confirmar a entrega.").
 
 ## Equipamentos
 
@@ -268,7 +286,9 @@ A importação responde `{ "data": { "importados": 1, "ignorados": 1 } }`. As re
 | `GET` | `/relatorios/mensal?mes=AAAA-MM` | gestor, admin | Fechamento do mês. Sem `mes`, usa o atual |
 | `GET` | `/relatorios/criticos` | gestor, admin | Itens que precisam de compra |
 
-O fechamento traz `mes`, `periodo`, `totais` e `itens`. Cada item tem `saldo_inicial`, `entradas`, `consumo`, `baixas_dano`, `ajustes`, `saldo_final` e `valor_entradas`.
+O fechamento traz `mes`, `periodo`, `totais`, `itens` e `por_clinica`. Cada item tem `saldo_inicial`, `entradas`, `consumo`, `baixas_dano`, `ajustes`, `saldo_final` e `valor_entradas`.
+
+`por_clinica` lista a quantidade baixada no mês por clínica e item: `{ clinica_id, clinica, item_id, item, unidade_medida, quantidade }`. Conta saídas por uso e transferência, sem as estornadas. Baixas anteriores às clínicas aparecem como `"Não informada"` (`clinica_id: null`), por último. Quantidades, não valores: as saídas não guardam preço.
 
 Nos itens para compra, com base nas saídas dos últimos 30 dias:
 

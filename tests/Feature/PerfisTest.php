@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Auditoria;
 use App\Models\Categoria;
+use App\Models\Clinica;
 use App\Models\Equipamento;
 use App\Models\Fornecedor;
 use App\Models\Item;
@@ -26,6 +27,7 @@ class PerfisTest extends TestCase
     private const GESTOR_E_ADMIN = [
         'POST categorias', 'PUT categorias/{categoria}',
         'POST fornecedores', 'PUT fornecedores/{fornecedor}',
+        'POST clinicas', 'PUT clinicas/{clinica}',
         'GET notas-fiscais', 'GET notas-fiscais/{notaFiscal}', 'POST notas-fiscais',
         'POST catalogo', 'PUT catalogo/{item}', 'DELETE catalogo/{item}', 'POST catalogo/{id}/restaurar',
         'POST estoque/estorno',
@@ -37,12 +39,9 @@ class PerfisTest extends TestCase
     public static function acessosNegados(): array
     {
         $casos = [];
+        // Só o admin cuida de usuários e logs; o Operador de TI (cargo "gestor") pode todo o resto.
         foreach (self::SO_ADMIN as $rota) {
-            $casos["operador: $rota"] = ['operador', $rota];
-            $casos["gestor: $rota"] = ['gestor', $rota];
-        }
-        foreach (self::GESTOR_E_ADMIN as $rota) {
-            $casos["operador: $rota"] = ['operador', $rota];
+            $casos["operador de TI: $rota"] = ['gestor', $rota];
         }
 
         return $casos;
@@ -99,6 +98,7 @@ class PerfisTest extends TestCase
             '{notaFiscal}' => $nota->id,
             '{equipamento}' => $equipamento->id,
             '{auditoria}' => $auditoria->id,
+            '{clinica}' => Clinica::where('sede', true)->value('id'),
         ];
     }
 }

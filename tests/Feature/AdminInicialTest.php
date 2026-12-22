@@ -43,7 +43,7 @@ class AdminInicialTest extends TestCase
 
     public function test_nao_faz_nada_quando_ja_existem_utilizadores(): void
     {
-        User::factory()->operador()->create();
+        User::factory()->gestor()->create();
         $this->configurar(null, null);
 
         $this->artisan('estoque:criar-admin')->assertSuccessful();

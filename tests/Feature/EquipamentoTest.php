@@ -192,17 +192,6 @@ class EquipamentoTest extends TestCase
             ->assertStatus(422)->assertJsonPath('message', 'Upload de arquivos não é permitido nesta rota.');
     }
 
-    public function test_operador_cadastra_e_edita_mas_nao_importa_nem_exclui(): void
-    {
-        $this->entrar('operador');
-
-        $id = $this->postJson('/api/equipamentos', $this->novo())->assertCreated()->json('data.id');
-        $this->putJson("/api/equipamentos/$id", $this->novo(['setor' => 'TI']))->assertOk()->assertJsonPath('data.setor', 'TI');
-        $this->deleteJson("/api/equipamentos/$id")->assertForbidden();
-        $this->post('/api/equipamentos/importar/previa', ['arquivo' => $this->planilhaDaEquipe()])->assertForbidden();
-        $this->post('/api/equipamentos/importar', ['arquivo' => $this->planilhaDaEquipe()])->assertForbidden();
-    }
-
     public function test_cadastro_manual_validacao_e_filtros(): void
     {
         $this->entrar('admin');
@@ -223,7 +212,7 @@ class EquipamentoTest extends TestCase
 
     public function test_filtra_equipamentos_sem_responsavel(): void
     {
-        $this->entrar('operador');
+        $this->entrar('gestor');
         foreach ([
             ['patrimonio' => '0001'], // notebook em uso sem pessoa
             ['patrimonio' => '0002', 'pessoa' => 'ANA'],

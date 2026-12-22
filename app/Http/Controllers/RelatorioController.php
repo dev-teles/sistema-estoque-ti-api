@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Clinica;
 use App\Models\Item;
 use App\Models\Movimentacao;
 use App\Models\NotaFiscal;
@@ -14,6 +15,7 @@ class RelatorioController extends Controller
     /**
      * Fechamento mensal: ?mes=YYYY-MM
      * Por item: saldo inicial, entradas (NF), consumo, baixas por dano, ajustes/estornos e saldo final.
+     * `por_clinica`: quantidade baixada por clínica e item (uso e transferência, sem as saídas estornadas).
      */
     public function mensal(Request $request): JsonResponse
     {
@@ -79,6 +81,7 @@ class RelatorioController extends Controller
             ->values();
 
         $notas = NotaFiscal::whereBetween('created_at', [$inicioUtc, $fimUtc])->count();
+        $porClinica = $this->consumoPorClinica($inicioUtc, $fimUtc);
 
         return response()->json(['data' => [
             'mes' => $inicio->format('Y-m'),
@@ -94,7 +97,44 @@ class RelatorioController extends Controller
                 'notas_fiscais' => $notas,
             ],
             'itens' => $linhas,
+            'por_clinica' => $porClinica,
         ]]);
+    }
+
+    /** Ordem: Sede, demais clínicas por nome e "Não informada" (baixas anteriores às clínicas) por último. */
+    private function consumoPorClinica(CarbonImmutable $inicioUtc, CarbonImmutable $fimUtc): array
+    {
+        $somas = Movimentacao::query()
+            ->where('tipo', Movimentacao::TIPO_SAIDA)
+            ->whereIn('motivo', ['consumo', 'transferencia'])
+            ->whereDoesntHave('estornos')
+            ->whereBetween('created_at', [$inicioUtc, $fimUtc])
+            ->groupBy('clinica_id', 'item_id')
+            ->selectRaw('clinica_id, item_id, SUM(-delta_fisico) AS quantidade')
+            ->get();
+
+        $clinicas = Clinica::whereIn('id', $somas->pluck('clinica_id')->filter())->get()->keyBy('id');
+        $itens = Item::withTrashed()->whereIn('id', $somas->pluck('item_id'))->get()->keyBy('id');
+
+        return $somas
+            ->map(function ($linha) use ($clinicas, $itens) {
+                $clinica = $linha->clinica_id ? $clinicas->get($linha->clinica_id) : null;
+                $item = $itens->get($linha->item_id);
+
+                return [
+                    'clinica_id' => $clinica?->id,
+                    'clinica' => $clinica?->nome ?? 'Não informada',
+                    'item_id' => $item->id,
+                    'item' => $item->nome,
+                    'unidade_medida' => $item->unidade_medida,
+                    'quantidade' => (int) $linha->quantidade,
+                    '_ordem' => [$clinica ? ($clinica->sede ? 0 : 1) : 2, mb_strtolower($clinica?->nome ?? ''), mb_strtolower($item->nome)],
+                ];
+            })
+            ->sortBy('_ordem')
+            ->map(fn ($l) => collect($l)->except('_ordem')->all())
+            ->values()
+            ->all();
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Role;
 use App\Models\Concerns\HasRowLevelSecurity;
 use App\Models\Item;
 use App\Models\LogAcesso;
@@ -47,7 +48,7 @@ class AuvoController extends Controller
                 return response()->json(['message' => 'Token de webhook inválido ou ausente.'], 401);
             }
 
-            $operadorPadrao = User::where('ativo', true)->where('role', 'operador')->orderBy('id')->first()
+            $operadorPadrao = User::where('ativo', true)->where('role', Role::Gestor)->orderBy('id')->first()
                 ?? User::where('ativo', true)->orderBy('id')->firstOrFail();
             auth('jwt')->setUser($operadorPadrao);
             auth()->setUser($operadorPadrao);
