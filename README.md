@@ -152,13 +152,15 @@ A planilha precisa ser `.xlsx`, ter até 2 MB e 2.000 equipamentos, com as colun
 
 ### Servidor Windows
 
-Os scripts ficam em `C:\sistema-estoque-ti`, fora dos repositórios:
+Os scripts ficam guardados em [scripts/windows](scripts/windows) e rodam a partir de `C:\sistema-estoque-ti`, a pasta que contém os dois repositórios. Ao alterar um deles aqui, copie-o de novo para lá: o `atualizar-sistema.bat` não faz isso.
 
 | Script | O que faz |
 | --- | --- |
 | `iniciar-sistema.bat` | Sobe o MariaDB (3306), a interface (5173) e a API (8000) em segundo plano |
 | `parar-sistema.bat` | Encerra os três serviços |
 | `atualizar-sistema.bat` | Para os serviços, baixa a `main` dos dois repositórios, instala dependências, roda as migrations e inicia de novo |
+
+Os scripts esperam PHP, Node.js, MariaDB e Git em `%LOCALAPPDATA%\Programs`, e o banco em `C:\sistema-estoque-ti\mariadb-data`. O endereço da rede (`192.168.100.11`) está escrito no `iniciar-sistema.bat` e no `vite.config.ts` da interface: se o IP do servidor mudar, altere os dois.
 
 Faça backup do banco antes de atualizar. O script guarda as alterações locais e tenta reaplicá-las: se houver conflito, ele para e é preciso resolver à mão.
 
@@ -187,6 +189,7 @@ database/seeders/       dados fictícios
 routes/api.php          todas as rotas
 tests/Feature/          testes dos endpoints
 docs/                   documentação
+scripts/windows/        scripts do servidor Windows
 ```
 
 ### Interface
