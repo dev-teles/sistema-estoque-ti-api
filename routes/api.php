@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AuvoController;
 use App\Http\Controllers\CatalogoController;
 use App\Http\Controllers\CategoriaController;
+use App\Http\Controllers\ClinicaController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EquipamentoController;
 use App\Http\Controllers\EstoqueController;
@@ -65,6 +66,13 @@ Route::middleware(['auth:jwt', 'throttle:api'])->group(function () {
         Route::get('notas-fiscais', [NotaFiscalController::class, 'index']);
         Route::get('notas-fiscais/{notaFiscal}', [NotaFiscalController::class, 'show']);
         Route::post('notas-fiscais', [NotaFiscalController::class, 'store']);
+    });
+
+    // 3b. Clínicas atendidas e a Sede (destino das baixas)
+    Route::get('clinicas', [ClinicaController::class, 'index']);
+    Route::middleware('role:admin,gestor')->group(function () {
+        Route::post('clinicas', [ClinicaController::class, 'store']);
+        Route::put('clinicas/{clinica}', [ClinicaController::class, 'update']);
     });
 
     // 4. Catálogo de itens de TI

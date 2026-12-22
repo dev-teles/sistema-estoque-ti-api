@@ -20,6 +20,11 @@ class ReservaResource extends JsonResource
             ]),
             'item_id' => $this->item_id,
             'solicitante' => $this->solicitante,
+            'clinica_id' => $this->clinica_id,
+            'clinica' => $this->whenLoaded('clinica', fn () => $this->clinica ? [
+                'id' => $this->clinica->id,
+                'nome' => $this->clinica->nome,
+            ] : null),
             'quantidade' => $this->quantidade,
             'status' => $this->status,
             'observacao' => $this->observacao,

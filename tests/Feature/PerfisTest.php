@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Auditoria;
 use App\Models\Categoria;
+use App\Models\Clinica;
 use App\Models\Equipamento;
 use App\Models\Fornecedor;
 use App\Models\Item;
@@ -26,6 +27,7 @@ class PerfisTest extends TestCase
     private const GESTOR_E_ADMIN = [
         'POST categorias', 'PUT categorias/{categoria}',
         'POST fornecedores', 'PUT fornecedores/{fornecedor}',
+        'POST clinicas', 'PUT clinicas/{clinica}',
         'GET notas-fiscais', 'GET notas-fiscais/{notaFiscal}', 'POST notas-fiscais',
         'POST catalogo', 'PUT catalogo/{item}', 'DELETE catalogo/{item}', 'POST catalogo/{id}/restaurar',
         'POST estoque/estorno',
@@ -99,6 +101,7 @@ class PerfisTest extends TestCase
             '{notaFiscal}' => $nota->id,
             '{equipamento}' => $equipamento->id,
             '{auditoria}' => $auditoria->id,
+            '{clinica}' => Clinica::where('sede', true)->value('id'),
         ];
     }
 }

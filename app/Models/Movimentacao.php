@@ -82,6 +82,11 @@ class Movimentacao extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function clinica(): BelongsTo
+    {
+        return $this->belongsTo(Clinica::class);
+    }
+
     public function notaFiscal(): BelongsTo
     {
         return $this->belongsTo(NotaFiscal::class);

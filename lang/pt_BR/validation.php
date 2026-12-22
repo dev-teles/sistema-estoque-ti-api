@@ -157,6 +157,7 @@ return [
 
     'attributes' => [
         'auditoria_id' => 'auditoria',
+        'clinica_id' => 'clínica',
         'categoria_id' => 'categoria',
         'cnpj' => 'CNPJ',
         'contagens.*.item_id' => 'item',

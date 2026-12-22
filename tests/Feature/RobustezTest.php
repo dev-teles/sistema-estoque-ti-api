@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Categoria;
+use App\Models\Clinica;
 use App\Models\Concerns\HasRowLevelSecurity;
 use App\Models\Item;
 use App\Models\Reserva;
@@ -136,7 +137,7 @@ class RobustezTest extends TestCase
         $item = $this->item(['lead_time_dias' => 30]);
         $ledger = app(LedgerService::class);
         $ledger->entrada($item, 25);
-        $ledger->saida($item, 20, 'consumo');
+        $ledger->saida($item, 20, 'consumo', ['clinica_id' => Clinica::where('sede', true)->value('id')]);
 
         // 20 em 30 dias com 30 dias de reposição = 20 unidades.
         $this->getJson('/api/relatorios/criticos')->assertOk()->assertJsonPath('data.0.ponto_pedido', 20);
@@ -263,8 +264,8 @@ class RobustezTest extends TestCase
         $this->postJson('/api/catalogo', [])->assertStatus(422)
             ->assertJsonPath('message', 'O campo nome é obrigatório. (e mais 2 erros)')
             ->assertJsonPath('errors.quantidade_minima.0', 'O campo quantidade mínima é obrigatório.');
-        $this->postJson('/api/estoque/saida', ['item_id' => $this->item()->id, 'quantidade' => 1, 'motivo' => 'transferencia'])
-            ->assertJsonPath('message', 'O campo destino é obrigatório quando motivo for transferência.');
+        $this->postJson('/api/estoque/saida', ['item_id' => $this->item()->id, 'quantidade' => 1, 'motivo' => 'dano', 'clinica_id' => null])
+            ->assertJsonPath('errors.justificativa.0', 'O campo justificativa é obrigatório quando motivo for dano.');
         $this->getJson('/api/catalogo/999')->assertNotFound()->assertJsonPath('message', 'Registro não encontrado.');
         $this->getJson('/api/nao-existe')->assertNotFound()->assertJsonPath('message', 'Rota não encontrada.');
         $this->getJson('/api/categorias/1')->assertStatus(405)->assertJsonPath('message', 'Método não permitido nesta rota.');

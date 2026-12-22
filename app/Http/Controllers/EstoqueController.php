@@ -65,7 +65,7 @@ class EstoqueController extends Controller
             'justificativa' => $dados['justificativa'] ?? null,
         ]);
 
-        return new MovimentacaoResource($mov->load(['item', 'user']));
+        return new MovimentacaoResource($mov->load(['item', 'user', 'clinica']));
     }
 
     public function saida(Request $request): MovimentacaoResource
@@ -74,16 +74,20 @@ class EstoqueController extends Controller
             'item_id' => ['required', $this->existe('itens', true)],
             'quantidade' => ['required', 'integer', 'min:1', 'max:1000000'],
             'motivo' => ['required', Rule::in(['consumo', 'transferencia', 'dano'])],
-            'destino' => ['nullable', 'required_if:motivo,transferencia', 'string', 'max:150'],
+            // A clínica (ou a Sede) é o destino: só a baixa por dano dispensa.
+            'clinica_id' => ['nullable', 'required_unless:motivo,dano', 'integer', $this->clinicaAtiva()],
+            'destino' => ['nullable', 'string', 'max:150'],
             'justificativa' => ['nullable', 'required_if:motivo,dano', 'string', 'max:500'],
-        ]);
+        ], self::MENSAGENS_CLINICA);
+        $this->recusarSetorForaDaSede($dados['clinica_id'] ?? null, $dados['destino'] ?? null, 'destino');
 
         $mov = $this->ledger->saida(Item::findOrFail($dados['item_id']), (int) $dados['quantidade'], $dados['motivo'], [
+            'clinica_id' => isset($dados['clinica_id']) ? (int) $dados['clinica_id'] : null,
             'destino' => $dados['destino'] ?? null,
             'justificativa' => $dados['justificativa'] ?? null,
         ]);
 
-        return new MovimentacaoResource($mov->load(['item', 'user']));
+        return new MovimentacaoResource($mov->load(['item', 'user', 'clinica']));
     }
 
     /** Estorno justificado: reverte integralmente uma entrada ou saída anterior. */
@@ -99,6 +103,6 @@ class EstoqueController extends Controller
             $dados['justificativa']
         );
 
-        return (new MovimentacaoResource($mov->load(['item', 'user'])))->response()->setStatusCode(201);
+        return (new MovimentacaoResource($mov->load(['item', 'user', 'clinica'])))->response()->setStatusCode(201);
     }
 }

@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\Role;
 use App\Models\Categoria;
+use App\Models\Clinica;
 use App\Models\Concerns\HasRowLevelSecurity;
 use App\Models\Fornecedor;
 use App\Models\Item;
@@ -70,6 +71,17 @@ class DatabaseSeeder extends Seeder
         Carbon::setTestNow(now()->subDays(45)->setTime(9, 0));
         auth()->setUser($gestorTi);
 
+        // Destinos das baixas: a Sede (criada pela migration) e clínicas SupraMed de exemplo.
+        // Setor do prédio só vale na Sede; nas clínicas o vínculo é a supervisora.
+        $clinicas = [Clinica::where('sede', true)->value('id')];
+        foreach (['SupraMed Centro' => 'Centro', 'SupraMed Zona Norte' => 'Santana', 'SupraMed Zona Sul' => 'Moema'] as $nome => $bairro) {
+            $clinicas[] = Clinica::create(['nome' => $nome, 'endereco' => $bairro])->id;
+        }
+        $supervisoras = ['Supervisora: Patrícia Gomes', 'Supervisora: Renata Alves', 'Supervisora: Juliana Prado'];
+        $vinculo = fn (int $clinicaId, int $k) => $clinicaId === $clinicas[0]
+            ? $solicitantes[$k % count($solicitantes)]
+            : $supervisoras[$k % count($supervisoras)];
+
         $itens = [];
         foreach ($catalogoTi as $nomeCategoria => $linhas) {
             $categoria = Categoria::create(['nome' => $nomeCategoria]);
@@ -113,8 +125,10 @@ class DatabaseSeeder extends Seeder
                 $saldo = $i['item']->estoque()->first()->saldo_disponivel;
                 if ($qtd > 0 && $saldo >= $qtd) {
                     $motivo = mt_rand(1, 40) === 1 ? 'dano' : 'consumo';
+                    $clinicaId = $clinicas[mt_rand(0, count($clinicas) - 1)];
                     $ledger->saida($i['item'], $qtd, $motivo, [
-                        'destino' => $solicitantes[array_rand($solicitantes)],
+                        'clinica_id' => $clinicaId,
+                        'destino' => $vinculo($clinicaId, mt_rand(0, 11)),
                         'justificativa' => $motivo === 'dano' ? 'Equipamento avariado em bancada' : null,
                     ]);
                 }
@@ -138,7 +152,7 @@ class DatabaseSeeder extends Seeder
             }
         }
 
-        // Reservas pendentes no balcão de TI (hoje).
+        // Reservas pendentes (hoje): a da Sede é retirada na sala do TI; a da clínica, entregue lá.
         Carbon::setTestNow();
         auth()->setUser($operTi);
         foreach (array_slice($itens, 0, 3) as $k => $i) {
@@ -147,8 +161,10 @@ class DatabaseSeeder extends Seeder
                 $ledger->reservar(
                     $i['item'],
                     min(2 + $k, $disp),
-                    $solicitantes[$k % count($solicitantes)],
-                    'Retirada no balcão de suporte TI'
+                    $k < 2 ? $vinculo($clinicas[$k], $k) : $solicitantes[$k % count($solicitantes)],
+                    $k === 1 ? 'Entrega na clínica' : 'Retirada na sala do TI',
+                    null,
+                    $k < 2 ? $clinicas[$k] : null // a terceira fica sem clínica, como as que chegam do Auvo
                 );
             }
         }

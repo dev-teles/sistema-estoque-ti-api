@@ -21,7 +21,7 @@ class ReservaController extends Controller
         $request->validate(['status' => ['nullable', Rule::in(['reservado', 'entregue', 'cancelado', 'todas'])]]);
 
         $status = $request->query('status') ?: Reserva::STATUS_RESERVADO;
-        $query = Reserva::with(['item', 'user', 'finalizador']);
+        $query = Reserva::with(['item', 'user', 'finalizador', 'clinica']);
 
         if ($status !== 'todas') {
             $query->where('status', $status);
@@ -43,20 +43,31 @@ class ReservaController extends Controller
             'item_id' => ['required', $this->existe('itens', true)],
             'quantidade' => ['required', 'integer', 'min:1', 'max:1000000'],
             'solicitante' => ['required', 'string', 'max:150'],
+            'clinica_id' => ['required', 'integer', $this->clinicaAtiva()],
             'observacao' => ['nullable', 'string', 'max:255'],
-        ]);
+        ], self::MENSAGENS_CLINICA);
+        $this->recusarSetorForaDaSede((int) $dados['clinica_id'], $dados['solicitante'], 'solicitante');
 
         $reserva = $this->ledger->reservar(
             Item::findOrFail($dados['item_id']), (int) $dados['quantidade'],
-            $dados['solicitante'], $dados['observacao'] ?? null
+            $dados['solicitante'], $dados['observacao'] ?? null, null, (int) $dados['clinica_id']
         );
 
-        return new ReservaResource($reserva->load(['item', 'user']));
+        return new ReservaResource($reserva->load(['item', 'user', 'clinica']));
     }
 
-    public function confirmar(Reserva $reserva): ReservaResource
+    /** Sem `clinica_id`, usa a clínica da reserva; reservas do Auvo não têm e precisam informá-la. */
+    public function confirmar(Request $request, Reserva $reserva): ReservaResource
     {
-        return new ReservaResource($this->ledger->confirmarReserva($reserva)->load(['item', 'user', 'finalizador']));
+        $dados = $request->validate([
+            'clinica_id' => ['nullable', 'integer', $this->clinicaAtiva()],
+        ], self::MENSAGENS_CLINICA);
+
+        $clinicaId = isset($dados['clinica_id']) ? (int) $dados['clinica_id'] : null;
+
+        return new ReservaResource(
+            $this->ledger->confirmarReserva($reserva, $clinicaId)->load(['item', 'user', 'finalizador', 'clinica'])
+        );
     }
 
     public function cancelar(Request $request, Reserva $reserva): ReservaResource
@@ -64,7 +75,7 @@ class ReservaController extends Controller
         $dados = $request->validate(['justificativa' => ['nullable', 'string', 'max:500']]);
 
         return new ReservaResource(
-            $this->ledger->cancelarReserva($reserva, $dados['justificativa'] ?? null)->load(['item', 'user', 'finalizador'])
+            $this->ledger->cancelarReserva($reserva, $dados['justificativa'] ?? null)->load(['item', 'user', 'finalizador', 'clinica'])
         );
     }
 }

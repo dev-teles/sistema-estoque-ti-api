@@ -20,16 +20,17 @@ class MovimentacaoController extends Controller
             'reserva_id' => ['nullable', 'integer', 'min:1'],
             'nota_fiscal_id' => ['nullable', 'integer', 'min:1'],
             'auditoria_id' => ['nullable', 'integer', 'min:1'],
+            'clinica_id' => ['nullable', 'integer', 'min:1'],
             'tipo' => ['nullable', Rule::in(Movimentacao::TIPOS)],
             'data_inicio' => ['nullable', 'date'],
             'data_fim' => ['nullable', 'date', 'after_or_equal:data_inicio'],
         ]);
 
-        $query = Movimentacao::with(['item', 'user', 'notaFiscal'])
+        $query = Movimentacao::with(['item', 'user', 'notaFiscal', 'clinica'])
             ->withCount('estornos')
             ->orderByDesc('id');
 
-        foreach (['item_id', 'user_id', 'tipo', 'reserva_id', 'nota_fiscal_id', 'auditoria_id'] as $filtro) {
+        foreach (['item_id', 'user_id', 'tipo', 'reserva_id', 'nota_fiscal_id', 'auditoria_id', 'clinica_id'] as $filtro) {
             if ($valor = $request->query($filtro)) {
                 $query->where($filtro, $valor);
             }

@@ -29,8 +29,13 @@ class LedgerService
         ));
     }
 
+    /** `$extra['clinica_id']` é obrigatório, exceto para baixas por dano (defeito/descarte). */
     public function saida(Item $item, int $quantidade, string $motivo, array $extra = []): Movimentacao
     {
+        if ($motivo !== 'dano' && empty($extra['clinica_id'])) {
+            throw new RegraNegocioException('Informe a clínica ou a Sede para dar baixa.');
+        }
+
         return DB::transaction(function () use ($item, $quantidade, $motivo, $extra) {
             $this->garantirSemAuditoria($item);
 
@@ -41,15 +46,17 @@ class LedgerService
         });
     }
 
-    public function reservar(Item $item, int $quantidade, string $solicitante, ?string $observacao = null, ?int $auvoTaskId = null): Reserva
+    /** Reservas do webhook do Auvo chegam sem clínica: ela é pedida na confirmação. */
+    public function reservar(Item $item, int $quantidade, string $solicitante, ?string $observacao = null, ?int $auvoTaskId = null, ?int $clinicaId = null): Reserva
     {
-        return DB::transaction(function () use ($item, $quantidade, $solicitante, $observacao, $auvoTaskId) {
+        return DB::transaction(function () use ($item, $quantidade, $solicitante, $observacao, $auvoTaskId, $clinicaId) {
             $this->garantirSemAuditoria($item);
 
             $reserva = Reserva::forceCreate([
                 'item_id' => $item->id,
                 'user_id' => $this->userId(),
                 'auvo_task_id' => $auvoTaskId,
+                'clinica_id' => $clinicaId,
                 'solicitante' => $solicitante,
                 'quantidade' => $quantidade,
                 'status' => Reserva::STATUS_RESERVADO,
@@ -65,12 +72,17 @@ class LedgerService
         });
     }
 
-    /** Entrega física: converte a reserva em saída efetiva. */
-    public function confirmarReserva(Reserva $reserva): Reserva
+    /** Entrega física: converte a reserva em saída efetiva, na clínica informada ou na da própria reserva. */
+    public function confirmarReserva(Reserva $reserva, ?int $clinicaId = null): Reserva
     {
-        return DB::transaction(function () use ($reserva) {
+        return DB::transaction(function () use ($reserva, $clinicaId) {
             $reserva = Reserva::whereKey($reserva->id)->lockForUpdate()->firstOrFail();
             $this->garantirReservaAberta($reserva);
+
+            $clinicaId ??= $reserva->clinica_id;
+            if (! $clinicaId) {
+                throw new RegraNegocioException('Informe a clínica para confirmar a entrega.');
+            }
             $item = Item::withTrashed()->findOrFail($reserva->item_id);
             $this->garantirSemAuditoria($item);
 
@@ -79,9 +91,11 @@ class LedgerService
                 'motivo' => 'consumo',
                 'reserva_id' => $reserva->id,
                 'destino' => $reserva->solicitante,
+                'clinica_id' => $clinicaId,
             ]);
 
             $reserva->forceFill([
+                'clinica_id' => $clinicaId,
                 'status' => Reserva::STATUS_ENTREGUE,
                 'finalizada_por' => $this->userId(),
                 'finalizada_em' => now(),
@@ -132,7 +146,11 @@ class LedgerService
 
             return $this->lancar(
                 $item, Movimentacao::TIPO_ESTORNO, $original->quantidade, -$original->delta_fisico, 0,
-                ['movimentacao_estornada_id' => $original->id, 'justificativa' => $justificativa]
+                [
+                    'movimentacao_estornada_id' => $original->id,
+                    'justificativa' => $justificativa,
+                    'clinica_id' => $original->clinica_id,
+                ]
             );
         });
     }

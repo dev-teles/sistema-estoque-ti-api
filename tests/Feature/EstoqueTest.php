@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Categoria;
+use App\Models\Clinica;
 use App\Models\Fornecedor;
 use App\Models\Item;
 use App\Models\LogAcesso;
@@ -50,6 +51,11 @@ class EstoqueTest extends TestCase
         return User::factory()->gestor()->create();
     }
 
+    private function sedeId(): int
+    {
+        return Clinica::where('sede', true)->value('id');
+    }
+
     public function test_login_devolve_token_e_me_retorna_usuario(): void
     {
         $user = $this->operador();
@@ -85,7 +91,7 @@ class EstoqueTest extends TestCase
         $this->postJson('/api/estoque/entrada', ['item_id' => $this->item->id, 'quantidade' => 10])
             ->assertCreated()->assertJsonPath('data.saldo_fisico_apos', 10);
 
-        $this->postJson('/api/estoque/saida', ['item_id' => $this->item->id, 'quantidade' => 3, 'motivo' => 'consumo'])
+        $this->postJson('/api/estoque/saida', ['item_id' => $this->item->id, 'quantidade' => 3, 'motivo' => 'consumo', 'clinica_id' => $this->sedeId()])
             ->assertCreated()->assertJsonPath('data.delta_fisico', -3)->assertJsonPath('data.saldo_fisico_apos', 7);
 
         $this->getJson('/api/estoque')->assertOk()
@@ -101,7 +107,7 @@ class EstoqueTest extends TestCase
         $this->actingAs($this->operador(), 'jwt');
         $this->postJson('/api/estoque/entrada', ['item_id' => $this->item->id, 'quantidade' => 2]);
 
-        $this->postJson('/api/estoque/saida', ['item_id' => $this->item->id, 'quantidade' => 3, 'motivo' => 'consumo'])
+        $this->postJson('/api/estoque/saida', ['item_id' => $this->item->id, 'quantidade' => 3, 'motivo' => 'consumo', 'clinica_id' => $this->sedeId()])
             ->assertStatus(422);
 
         $this->assertSame(2, $this->item->estoque()->first()->saldo_fisico);
@@ -112,14 +118,14 @@ class EstoqueTest extends TestCase
         $this->actingAs($this->operador(), 'jwt');
         $this->postJson('/api/estoque/entrada', ['item_id' => $this->item->id, 'quantidade' => 10]);
 
-        $r1 = $this->postJson('/api/reservas', ['item_id' => $this->item->id, 'quantidade' => 4, 'solicitante' => 'Ana'])
+        $r1 = $this->postJson('/api/reservas', ['item_id' => $this->item->id, 'quantidade' => 4, 'solicitante' => 'Ana', 'clinica_id' => $this->sedeId()])
             ->assertCreated()->json('data.id');
-        $r2 = $this->postJson('/api/reservas', ['item_id' => $this->item->id, 'quantidade' => 6, 'solicitante' => 'Bruno'])
+        $r2 = $this->postJson('/api/reservas', ['item_id' => $this->item->id, 'quantidade' => 6, 'solicitante' => 'Bruno', 'clinica_id' => $this->sedeId()])
             ->assertCreated()->json('data.id');
 
         // Disponível = 0: não é possível reservar mais nem dar saída.
-        $this->postJson('/api/reservas', ['item_id' => $this->item->id, 'quantidade' => 1, 'solicitante' => 'Caio'])->assertStatus(422);
-        $this->postJson('/api/estoque/saida', ['item_id' => $this->item->id, 'quantidade' => 1, 'motivo' => 'consumo'])->assertStatus(422);
+        $this->postJson('/api/reservas', ['item_id' => $this->item->id, 'quantidade' => 1, 'solicitante' => 'Caio', 'clinica_id' => $this->sedeId()])->assertStatus(422);
+        $this->postJson('/api/estoque/saida', ['item_id' => $this->item->id, 'quantidade' => 1, 'motivo' => 'consumo', 'clinica_id' => $this->sedeId()])->assertStatus(422);
 
         $this->postJson("/api/reservas/{$r1}/confirmar")->assertOk()->assertJsonPath('data.status', 'entregue');
         $this->postJson("/api/reservas/{$r2}/cancelar")->assertOk()->assertJsonPath('data.status', 'cancelado');
@@ -182,7 +188,7 @@ class EstoqueTest extends TestCase
         $auditoria = $this->postJson('/api/auditorias/iniciar', ['categoria_id' => $this->categoria->id])
             ->assertCreated()->json('data.id');
 
-        $this->postJson('/api/estoque/saida', ['item_id' => $this->item->id, 'quantidade' => 1, 'motivo' => 'consumo'])
+        $this->postJson('/api/estoque/saida', ['item_id' => $this->item->id, 'quantidade' => 1, 'motivo' => 'consumo', 'clinica_id' => $this->sedeId()])
             ->assertStatus(423);
 
         // Contagem cega: o detalhe não expõe o saldo do sistema.
@@ -197,7 +203,7 @@ class EstoqueTest extends TestCase
         $this->postJson("/api/auditorias/{$auditoria}/finalizar")->assertOk()->assertJsonPath('ajustes.0.diferenca', -2);
 
         $this->assertSame(8, $this->item->estoque()->first()->saldo_fisico);
-        $this->postJson('/api/estoque/saida', ['item_id' => $this->item->id, 'quantidade' => 1, 'motivo' => 'consumo'])
+        $this->postJson('/api/estoque/saida', ['item_id' => $this->item->id, 'quantidade' => 1, 'motivo' => 'consumo', 'clinica_id' => $this->sedeId()])
             ->assertCreated();
     }
 
@@ -263,7 +269,7 @@ class EstoqueTest extends TestCase
         $this->actingAs($this->gestor(), 'jwt');
         $this->item->update(['lead_time_dias' => 60]);
         $this->postJson('/api/estoque/entrada', ['item_id' => $this->item->id, 'quantidade' => 400]);
-        $saida = $this->postJson('/api/estoque/saida', ['item_id' => $this->item->id, 'quantidade' => 300, 'motivo' => 'consumo'])->json('data.id');
+        $saida = $this->postJson('/api/estoque/saida', ['item_id' => $this->item->id, 'quantidade' => 300, 'motivo' => 'consumo', 'clinica_id' => $this->sedeId()])->json('data.id');
         $this->getJson('/api/relatorios/criticos')->assertJsonPath('data.0.consumo_medio_diario', 10);
 
         $this->postJson('/api/estoque/estorno', ['movimentacao_id' => $saida, 'justificativa' => 'lançada por engano'])->assertCreated();
@@ -313,7 +319,7 @@ class EstoqueTest extends TestCase
     {
         $this->actingAs($this->gestor(), 'jwt');
         $this->postJson('/api/estoque/entrada', ['item_id' => $this->item->id, 'quantidade' => 10]);
-        $this->postJson('/api/estoque/saida', ['item_id' => $this->item->id, 'quantidade' => 6, 'motivo' => 'consumo']);
+        $this->postJson('/api/estoque/saida', ['item_id' => $this->item->id, 'quantidade' => 6, 'motivo' => 'consumo', 'clinica_id' => $this->sedeId()]);
         $this->postJson('/api/estoque/saida', ['item_id' => $this->item->id, 'quantidade' => 1, 'motivo' => 'dano', 'justificativa' => 'Caiu']);
 
         $this->getJson('/api/relatorios/mensal')->assertOk()
@@ -438,6 +444,7 @@ class EstoqueTest extends TestCase
             'item_id' => $this->item->id,
             'quantidade' => 1,
             'solicitante' => 'Ana',
+            'clinica_id' => $this->sedeId(),
             'status' => 'entregue',
             'user_id' => 999,
         ])->assertCreated()->json('data.id');
