@@ -63,9 +63,6 @@ class Movimentacao extends Model
                     throw new AuthorizationException('RLS: user_id da movimentação deve pertencer ao usuário autenticado.');
                 }
                 $mov->user_id = $user->id;
-                if ($mov->tipo === self::TIPO_ESTORNO) {
-                    static::rlsRequireRole('admin', 'gestor');
-                }
             }
         });
         static::updating(fn () => throw new LogicException('Livro-razão imutável: movimentações não podem ser alteradas.'));

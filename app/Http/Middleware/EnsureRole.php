@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * RBAC: `->middleware('role:admin,gestor')`.
+ * RBAC: `->middleware('role:admin')`.
  * Tentativas negadas ficam registadas em `logs_acesso`.
  */
 class EnsureRole

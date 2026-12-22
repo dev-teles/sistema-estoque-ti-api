@@ -105,8 +105,8 @@ Desativar uma conta ou trocar a senha dela encerra as sessões. Ao trocar a pró
 | Método | Rota | Perfil | Descrição |
 | --- | --- | --- | --- |
 | `GET` | `/categorias` | todos | Lista completa, com `itens_count` |
-| `POST` | `/categorias` | gestor, admin | `{ nome, descricao }`. Nome único. Responde `201` |
-| `PUT` | `/categorias/{id}` | gestor, admin | Mesmos campos |
+| `POST` | `/categorias` | todos | `{ nome, descricao }`. Nome único. Responde `201` |
+| `PUT` | `/categorias/{id}` | todos | Mesmos campos |
 
 ## Clínicas
 
@@ -115,8 +115,8 @@ A clínica (ou a Sede) é o destino das baixas. A Sede vem cadastrada (`sede: tr
 | Método | Rota | Perfil | Descrição |
 | --- | --- | --- | --- |
 | `GET` | `/clinicas` | todos | Só as ativas, Sede primeiro e depois por nome. `todas=1` inclui as desativadas |
-| `POST` | `/clinicas` | gestor, admin | `{ nome, endereco, ativa }`. Nome único, até 150 caracteres. Responde `201` |
-| `PUT` | `/clinicas/{id}` | gestor, admin | Mesmos campos. Desativar a Sede dá `422` |
+| `POST` | `/clinicas` | todos | `{ nome, endereco, ativa }`. Nome único, até 150 caracteres. Responde `201` |
+| `PUT` | `/clinicas/{id}` | todos | Mesmos campos. Desativar a Sede dá `422` |
 
 Cada clínica: `{ id, nome, endereco, ativa, sede }`.
 
@@ -126,10 +126,10 @@ Cada clínica: `{ id, nome, endereco, ativa, sede }`.
 | --- | --- | --- | --- |
 | `GET` | `/catalogo?search=&categoria_id=` | todos | Lista paginada. `incluir_inativos=1` ou `apenas_inativos=1` mostram os inativos |
 | `GET` | `/catalogo/{id}` | todos | Detalhe, inclusive de item inativo |
-| `POST` | `/catalogo` | gestor, admin | Cria. Responde `201` |
-| `PUT` | `/catalogo/{id}` | gestor, admin | Edita |
-| `DELETE` | `/catalogo/{id}` | gestor, admin | Inativa. Com reserva pendente dá `422` |
-| `POST` | `/catalogo/{id}/restaurar` | gestor, admin | Reativa |
+| `POST` | `/catalogo` | todos | Cria. Responde `201` |
+| `PUT` | `/catalogo/{id}` | todos | Edita |
+| `DELETE` | `/catalogo/{id}` | todos | Inativa. Com reserva pendente dá `422` |
+| `POST` | `/catalogo/{id}/restaurar` | todos | Reativa |
 
 Campos de criar e editar:
 
@@ -150,7 +150,7 @@ Campos de criar e editar:
 | `GET` | `/estoque?search=&categoria_id=&status=&sort=` | todos | Saldos, paginado. `status`: `regular`, `alerta` ou `critico`. `sort`: `nome`, `saldo` ou `status` |
 | `POST` | `/estoque/entrada` | todos | `{ item_id, quantidade, nota_fiscal_id, valor_unitario, justificativa }`. Só os dois primeiros são obrigatórios |
 | `POST` | `/estoque/saida` | todos | `{ item_id, quantidade, motivo, clinica_id, destino, justificativa }` |
-| `POST` | `/estoque/estorno` | gestor, admin | `{ movimentacao_id, justificativa }`, com justificativa de 10 a 500 caracteres |
+| `POST` | `/estoque/estorno` | todos | `{ movimentacao_id, justificativa }`, com justificativa de 10 a 500 caracteres |
 
 Os três `POST` respondem `201` com a movimentação criada.
 
@@ -238,9 +238,9 @@ A baixa da entrega vai para o `clinica_id` enviado ou, sem ele, para a clínica 
 | `GET` | `/equipamentos?search=&tipo=&setor=&status=&sem_responsavel=1` | todos | Lista paginada. Traz também `setores`, com todos os setores em uso |
 | `POST` | `/equipamentos` | todos | Cria. Responde `201` |
 | `PUT` | `/equipamentos/{id}` | todos | Edita. Envie todos os campos obrigatórios |
-| `DELETE` | `/equipamentos/{id}` | gestor, admin | Exclui em definitivo |
-| `POST` | `/equipamentos/importar/previa` | gestor, admin | Lê a planilha sem gravar |
-| `POST` | `/equipamentos/importar` | gestor, admin | Grava os equipamentos novos |
+| `DELETE` | `/equipamentos/{id}` | todos | Exclui em definitivo |
+| `POST` | `/equipamentos/importar/previa` | todos | Lê a planilha sem gravar |
+| `POST` | `/equipamentos/importar` | todos | Grava os equipamentos novos |
 
 Campos:
 
@@ -283,8 +283,8 @@ A importação responde `{ "data": { "importados": 1, "ignorados": 1 } }`. As re
 
 | Método | Rota | Perfil | Descrição |
 | --- | --- | --- | --- |
-| `GET` | `/relatorios/mensal?mes=AAAA-MM` | gestor, admin | Fechamento do mês. Sem `mes`, usa o atual |
-| `GET` | `/relatorios/criticos` | gestor, admin | Itens que precisam de compra |
+| `GET` | `/relatorios/mensal?mes=AAAA-MM` | todos | Fechamento do mês. Sem `mes`, usa o atual |
+| `GET` | `/relatorios/criticos` | todos | Itens que precisam de compra |
 
 O fechamento traz `mes`, `periodo`, `totais`, `itens` e `por_clinica`. Cada item tem `saldo_inicial`, `entradas`, `consumo`, `baixas_dano`, `ajustes`, `saldo_final` e `valor_entradas`.
 
@@ -322,8 +322,8 @@ Funcionam na API, mas a interface ainda não as usa.
 | Método | Rota | Perfil | Descrição |
 | --- | --- | --- | --- |
 | `GET` | `/fornecedores?search=` | todos | Lista completa. Busca por nome ou CNPJ |
-| `POST` | `/fornecedores` | gestor, admin | `{ nome, cnpj, contato_nome, email, telefone }`. Nome e CNPJ obrigatórios. Responde `201` |
-| `PUT` | `/fornecedores/{id}` | gestor, admin | Mesmos campos |
+| `POST` | `/fornecedores` | todos | `{ nome, cnpj, contato_nome, email, telefone }`. Nome e CNPJ obrigatórios. Responde `201` |
+| `PUT` | `/fornecedores/{id}` | todos | Mesmos campos |
 
 O CNPJ é único, pode vir com pontuação e é guardado só com os 14 dígitos.
 
@@ -331,9 +331,9 @@ O CNPJ é único, pode vir com pontuação e é guardado só com os 14 dígitos.
 
 | Método | Rota | Perfil | Descrição |
 | --- | --- | --- | --- |
-| `GET` | `/notas-fiscais?search=&fornecedor_id=` | gestor, admin | Lista paginada. Busca pelo número |
-| `GET` | `/notas-fiscais/{id}` | gestor, admin | Detalhe com as entradas |
-| `POST` | `/notas-fiscais` | gestor, admin | Registra a nota e, se houver `itens`, dá entrada em todos. Responde `201` |
+| `GET` | `/notas-fiscais?search=&fornecedor_id=` | todos | Lista paginada. Busca pelo número |
+| `GET` | `/notas-fiscais/{id}` | todos | Detalhe com as entradas |
+| `POST` | `/notas-fiscais` | todos | Registra a nota e, se houver `itens`, dá entrada em todos. Responde `201` |
 
 ```json
 {
@@ -354,9 +354,9 @@ O CNPJ é único, pode vir com pontuação e é guardado só com os 14 dígitos.
 | --- | --- | --- | --- |
 | `GET` | `/auditorias?status=` | todos | Lista paginada. `status`: `em_andamento` ou `finalizada` |
 | `GET` | `/auditorias/{id}` | todos | Itens a contar. O saldo do sistema só aparece depois de finalizada |
-| `POST` | `/auditorias/iniciar` | gestor, admin | `{ categoria_id, observacao }`. Uma por categoria. Responde `201` |
+| `POST` | `/auditorias/iniciar` | todos | `{ categoria_id, observacao }`. Uma por categoria. Responde `201` |
 | `POST` | `/auditorias/{id}/contagem` | todos | `{ "contagens": [{ "item_id": 1, "quantidade_contada": 8 }] }`. Pode ser reenviada |
-| `GET` | `/auditorias/{id}/reconciliacao` | gestor, admin | Diferenças antes de finalizar |
-| `POST` | `/auditorias/{id}/finalizar` | gestor, admin | Gera os ajustes e libera a categoria |
+| `GET` | `/auditorias/{id}/reconciliacao` | todos | Diferenças antes de finalizar |
+| `POST` | `/auditorias/{id}/finalizar` | todos | Gera os ajustes e libera a categoria |
 
 Durante a auditoria, saídas, reservas, entregas e estornos da categoria respondem `423`. Entradas continuam liberadas e não viram diferença na contagem.
