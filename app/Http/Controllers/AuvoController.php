@@ -58,13 +58,14 @@ class AuvoController extends Controller
             'taskID' => ['required', 'integer', 'min:1'],
             'customerDescription' => ['nullable', 'string', 'max:150'],
             'orientation' => ['nullable', 'string', 'max:255'],
-            'item_id' => ['required', 'exists:itens,id'],
+            'item_id' => ['required', $this->existe('itens', true)],
             'quantidade' => ['nullable', 'integer', 'min:1', 'max:1000000'],
         ]);
 
         $item = Item::findOrFail($dados['item_id']);
         $cliente = $dados['customerDescription'] ?? 'Solicitante Auvo';
-        $solicitante = "{$cliente} (Tarefa Auvo #{$dados['taskID']})";
+        $sufixo = " (Tarefa Auvo #{$dados['taskID']})";
+        $solicitante = mb_substr($cliente, 0, 150 - mb_strlen($sufixo)).$sufixo; // coluna de 150 caracteres
 
         $buscarExistente = fn () => Reserva::where('auvo_task_id', $dados['taskID'])->where('item_id', $item->id)->first();
 

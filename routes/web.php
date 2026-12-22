@@ -9,6 +9,6 @@ Route::get('/', function () {
     }
 
     return response()->json(['service' => 'Estoque TI API', 'status' => 'ok']);
-});
+})->withoutMiddleware('web'); // sem sessão: a autenticação é por JWT e não há tabela `sessions`
 
 

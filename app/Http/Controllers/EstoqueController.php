@@ -28,8 +28,8 @@ class EstoqueController extends Controller
 
         $query = Estoque::ativos()->with('item.categoria');
 
-        if ($busca = $request->query('search')) {
-            $like = $this->termoLike((string) $busca);
+        if ($busca = $this->busca($request)) {
+            $like = $this->termoLike($busca);
             $query->where(fn ($q) => $q->where('itens.nome', 'like', $like)->orWhere('itens.numero_serie', 'like', $like));
         }
         if ($categoria = $request->query('categoria_id')) {
@@ -44,6 +44,7 @@ class EstoqueController extends Controller
             'status' => $query->orderByRaw("CASE ".Estoque::statusSql()." WHEN 'critico' THEN 0 WHEN 'alerta' THEN 1 ELSE 2 END"),
             default => $query->orderBy('itens.nome'),
         };
+        $query->orderBy('estoques.id'); // desempate: sem ele, a paginação pode repetir ou pular itens
 
         return EstoqueResource::collection($query->paginate($this->perPage($request)));
     }
@@ -54,7 +55,7 @@ class EstoqueController extends Controller
             'item_id' => ['required', $this->existe('itens', true)],
             'quantidade' => ['required', 'integer', 'min:1', 'max:1000000'],
             'nota_fiscal_id' => ['nullable', $this->existe('notas_fiscais')],
-            'valor_unitario' => ['nullable', 'numeric', 'min:0'],
+            'valor_unitario' => ['nullable', 'numeric', 'min:0', 'max:'.self::MAX_VALOR],
             'justificativa' => ['nullable', 'string', 'max:500'],
         ]);
 

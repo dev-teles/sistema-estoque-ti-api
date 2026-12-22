@@ -20,14 +20,14 @@ class ReservaController extends Controller
     {
         $request->validate(['status' => ['nullable', Rule::in(['reservado', 'entregue', 'cancelado', 'todas'])]]);
 
-        $status = $request->query('status', Reserva::STATUS_RESERVADO);
+        $status = $request->query('status') ?: Reserva::STATUS_RESERVADO;
         $query = Reserva::with(['item', 'user', 'finalizador']);
 
         if ($status !== 'todas') {
             $query->where('status', $status);
         }
-        if ($busca = $request->query('search')) {
-            $like = $this->termoLike((string) $busca);
+        if ($busca = $this->busca($request)) {
+            $like = $this->termoLike($busca);
             $query->where(fn ($q) => $q->where('solicitante', 'like', $like)
                 ->orWhereHas('item', fn ($i) => $i->where('nome', 'like', $like)));
         }

@@ -14,15 +14,15 @@ class CatalogoController extends Controller
 {
     public function index(Request $request): AnonymousResourceCollection
     {
-        $query = Item::with(['categoria:id,nome', 'estoque'])->orderBy('nome');
+        $query = Item::with(['categoria:id,nome', 'estoque'])->orderBy('nome')->orderBy('id');
 
         if ($request->boolean('apenas_inativos')) {
             $query->onlyTrashed();
         } elseif ($request->boolean('incluir_inativos')) {
             $query->withTrashed();
         }
-        if ($busca = $request->query('search')) {
-            $like = $this->termoLike((string) $busca);
+        if ($busca = $this->busca($request)) {
+            $like = $this->termoLike($busca);
             $query->where(fn ($q) => $q->where('nome', 'like', $like)->orWhere('numero_serie', 'like', $like));
         }
         if ($categoria = $request->query('categoria_id')) {
@@ -83,7 +83,7 @@ class CatalogoController extends Controller
             'descricao' => ['nullable', 'string', 'max:255'],
             'categoria_id' => [$req, $this->existe('categorias')],
             'unidade_medida' => ['sometimes', 'string', 'max:20'],
-            'quantidade_minima' => [$req, 'integer', 'min:0'],
+            'quantidade_minima' => [$req, 'integer', 'min:0', 'max:'.self::MAX_QUANTIDADE],
             'lead_time_dias' => ['sometimes', 'integer', 'min:0', 'max:365'],
             // Aceita também `lead_time` (nome usado na documentação da API).
             'lead_time' => ['sometimes', 'integer', 'min:0', 'max:365'],

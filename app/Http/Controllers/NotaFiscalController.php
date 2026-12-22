@@ -19,8 +19,8 @@ class NotaFiscalController extends Controller
     {
         $query = NotaFiscal::with(['fornecedor', 'user'])->withCount('movimentacoes')->latest('id');
 
-        if ($busca = $request->query('search')) {
-            $query->where('numero', 'like', $this->termoLike((string) $busca));
+        if ($busca = $this->busca($request)) {
+            $query->where('numero', 'like', $this->termoLike($busca));
         }
         if ($fornecedor = $request->query('fornecedor_id')) {
             $query->where('fornecedor_id', (int) $fornecedor);
@@ -39,19 +39,23 @@ class NotaFiscalController extends Controller
      */
     public function store(Request $request): NotaFiscalResource
     {
+        // Valores que não são texto/número simples são recusados abaixo; aqui só não podem quebrar a consulta.
+        $fornecedor = $request->input('fornecedor_id');
+        $serie = $request->input('serie');
+
         $dados = $request->validate([
             'fornecedor_id' => ['required', 'exists:fornecedores,id'],
             'numero' => ['required', 'string', 'max:30',
-                Rule::unique('notas_fiscais')->where('fornecedor_id', $request->input('fornecedor_id'))
-                    ->where('serie', (string) $request->input('serie', ''))],
+                Rule::unique('notas_fiscais')->where('fornecedor_id', is_scalar($fornecedor) ? $fornecedor : null)
+                    ->where('serie', is_scalar($serie) ? (string) $serie : '')],
             'serie' => ['nullable', 'string', 'max:10'],
             'data_emissao' => ['required', 'date', 'before_or_equal:today'],
-            'valor_total' => ['nullable', 'numeric', 'min:0'],
+            'valor_total' => ['nullable', 'numeric', 'min:0', 'max:'.self::MAX_VALOR],
             'observacao' => ['nullable', 'string', 'max:255'],
             'itens' => ['nullable', 'array', 'max:200'],
             'itens.*.item_id' => ['required', 'distinct', $this->existe('itens', true)],
             'itens.*.quantidade' => ['required', 'integer', 'min:1', 'max:1000000'],
-            'itens.*.valor_unitario' => ['nullable', 'numeric', 'min:0'],
+            'itens.*.valor_unitario' => ['nullable', 'numeric', 'min:0', 'max:'.self::MAX_VALOR],
         ], [
             'numero.unique' => 'Já existe uma nota fiscal com este número para o fornecedor.',
             'itens.*.item_id.distinct' => 'O mesmo item foi informado mais de uma vez.',

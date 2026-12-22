@@ -221,6 +221,25 @@ class EquipamentoTest extends TestCase
         $this->assertSame(1, Equipamento::count());
     }
 
+    public function test_filtra_equipamentos_sem_responsavel(): void
+    {
+        $this->entrar('operador');
+        foreach ([
+            ['patrimonio' => '0001'], // notebook em uso sem pessoa
+            ['patrimonio' => '0002', 'pessoa' => 'ANA'],
+            ['patrimonio' => '0003', 'status' => 'disponivel'],
+            ['patrimonio' => '0004', 'tipo' => 'impressora'], // de uso do setor
+            ['patrimonio' => '0005', 'tipo' => 'impressora', 'setor' => 'Sem setor'], // ninguém sabe onde está
+        ] as $dados) {
+            Equipamento::create($this->novo($dados));
+        }
+
+        $lista = $this->getJson('/api/equipamentos?sem_responsavel=1')->assertOk()->json('data');
+        $this->assertEqualsCanonicalizing(['0001', '0005'], array_column($lista, 'patrimonio'));
+        $this->getJson('/api/equipamentos?sem_responsavel=0')->assertJsonPath('meta.total', 5);
+        $this->getJson('/api/equipamentos?sem_responsavel=1&tipo=impressora')->assertJsonPath('meta.total', 1);
+    }
+
     public function test_paginas_nao_repetem_nem_pulam_equipamentos(): void
     {
         $this->entrar('admin');

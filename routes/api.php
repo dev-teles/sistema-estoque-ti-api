@@ -37,7 +37,7 @@ Route::middleware(['auth:jwt', 'throttle:api'])->group(function () {
     Route::post('auth/change-password', [AuthController::class, 'changePassword']);
 
     // Integração Auvo: busca de tarefa por ID
-    Route::get('auvo/tarefas/{taskId}', [AuvoController::class, 'buscarTarefa'])->whereNumber('taskId');
+    Route::get('auvo/tarefas/{taskId}', [AuvoController::class, 'buscarTarefa'])->where('taskId', '[0-9]{1,18}');
 
     Route::get('dashboard', DashboardController::class);
 
@@ -69,12 +69,12 @@ Route::middleware(['auth:jwt', 'throttle:api'])->group(function () {
 
     // 4. Catálogo de itens de TI
     Route::get('catalogo', [CatalogoController::class, 'index']);
-    Route::get('catalogo/{id}', [CatalogoController::class, 'show'])->whereNumber('id');
+    Route::get('catalogo/{id}', [CatalogoController::class, 'show'])->where('id', '[0-9]{1,18}');
     Route::middleware('role:admin,gestor')->group(function () {
         Route::post('catalogo', [CatalogoController::class, 'store']);
         Route::put('catalogo/{item}', [CatalogoController::class, 'update']);
         Route::delete('catalogo/{item}', [CatalogoController::class, 'destroy']);
-        Route::post('catalogo/{id}/restaurar', [CatalogoController::class, 'restore'])->whereNumber('id');
+        Route::post('catalogo/{id}/restaurar', [CatalogoController::class, 'restore'])->where('id', '[0-9]{1,18}');
     });
 
     // 5. Estoque de TI e livro-razão (sem PUT/DELETE — imutável)

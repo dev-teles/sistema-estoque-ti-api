@@ -26,6 +26,9 @@ return Application::configure(basePath: dirname(__DIR__))
             SanitizeInput::class,
         ]);
 
+        // Não há página de login na API: sem isto, um acesso sem login e sem Accept JSON daria erro 500.
+        $middleware->redirectGuestsTo(fn () => null);
+
         $middleware->alias([
             'role' => EnsureRole::class,
         ]);

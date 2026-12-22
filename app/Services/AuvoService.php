@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\RegraNegocioException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -52,6 +53,28 @@ class AuvoService
         });
     }
 
+    /** GET autenticado; se o token em cache foi recusado (401), autentica de novo uma vez. */
+    private function consultar(string $caminho): Response
+    {
+        $buscar = function () use ($caminho) {
+            $token = $this->getToken();
+
+            try {
+                return $this->http()->withToken($token)->get("{$this->baseUrl}/{$caminho}");
+            } catch (\Throwable) {
+                throw new RegraNegocioException('Serviço de integração externa indisponível no momento.');
+            }
+        };
+
+        $resposta = $buscar();
+        if ($resposta->status() === 401) {
+            Cache::forget('auvo_access_token');
+            $resposta = $buscar();
+        }
+
+        return $resposta;
+    }
+
     /**
      * Busca um Chamado (/tickets/{id}) ou Tarefa (/tasks/{id}) no Auvo pelo ID.
      */
@@ -81,20 +104,12 @@ class AuvoService
             ];
         }
 
-        $token = $this->getToken();
-
-        try {
-            // 1. Tenta primeiro buscar como Chamado / Ticket (/tickets/{id}) do Auvo Desk
-            $ticketResp = $this->http()
-                ->withToken($token)
-                ->get("{$this->baseUrl}/tickets/{$id}");
-        } catch (\Throwable) {
-            throw new RegraNegocioException('Serviço de integração externa indisponível no momento.');
-        }
+        // 1. Tenta primeiro buscar como Chamado / Ticket (/tickets/{id}) do Auvo Desk
+        $ticketResp = $this->consultar("tickets/{$id}");
 
         if ($ticketResp->successful() && $ticketResp->json('result.id')) {
             $t = $ticketResp->json('result');
-            $solicitanteNome = trim((string) ($t['requesterName'] ?: $t['customerName'] ?: $t['userResponsableName'] ?: 'Solicitante Auvo'));
+            $solicitanteNome = trim((string) (($t['requesterName'] ?? '') ?: ($t['customerName'] ?? '') ?: ($t['userResponsableName'] ?? '') ?: 'Solicitante Auvo'));
             $titulo = trim((string) ($t['title'] ?? ''));
 
             return [
@@ -108,17 +123,11 @@ class AuvoService
         }
 
         // 2. Fallback: busca como Tarefa (/tasks/{id})
-        try {
-            $taskResp = $this->http()
-                ->withToken($token)
-                ->get("{$this->baseUrl}/tasks/{$id}");
-        } catch (\Throwable) {
-            throw new RegraNegocioException('Serviço de integração externa indisponível no momento.');
-        }
+        $taskResp = $this->consultar("tasks/{$id}");
 
         if ($taskResp->successful() && $taskResp->json('result.taskID')) {
             $r = $taskResp->json('result');
-            $cliente = trim((string) ($r['customerDescription'] ?: ($r['customerName'] ?? '') ?: ($r['userToName'] ?? 'Solicitante Auvo')));
+            $cliente = trim((string) (($r['customerDescription'] ?? '') ?: ($r['customerName'] ?? '') ?: ($r['userToName'] ?? '') ?: 'Solicitante Auvo'));
 
             return [
                 'task_id' => (int) $r['taskID'],

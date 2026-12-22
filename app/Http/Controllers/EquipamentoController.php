@@ -17,6 +17,7 @@ class EquipamentoController extends Controller
             'status' => ['nullable', Rule::in(Equipamento::STATUSES)],
             'setor' => ['nullable', 'string'],
             'search' => ['nullable', 'string'],
+            'sem_responsavel' => ['nullable', 'boolean'],
         ]);
 
         $query = Equipamento::with(['item:id,nome', 'user:id,name'])
@@ -33,6 +34,11 @@ class EquipamentoController extends Controller
         }
         if ($setor = $request->query('setor')) {
             $query->where('setor', $setor);
+        }
+        // Impressora sem pessoa é de uso do setor; notebook em uso, ou algo sem setor, precisa de um responsável.
+        if ($request->boolean('sem_responsavel')) {
+            $query->whereNull('pessoa')->where('status', 'em_uso')
+                ->where(fn ($q) => $q->where('tipo', 'notebook')->orWhere('setor', Equipamento::SEM_SETOR));
         }
         if ($busca = $request->query('search')) {
             $like = $this->termoLike((string) $busca);

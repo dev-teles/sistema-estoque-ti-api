@@ -11,6 +11,9 @@ class Equipamento extends Model
 
     public const STATUSES = ['em_uso', 'disponivel', 'manutencao', 'baixado'];
 
+    /** Setor usado quando não se sabe onde o equipamento está. */
+    public const SEM_SETOR = 'Sem setor';
+
     protected $fillable = [
         'tipo',
         'item_id',

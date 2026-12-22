@@ -15,9 +15,6 @@ class ImportacaoEquipamentos
 
     private const MAX_LINHAS = 2000;
 
-    /** O setor é obrigatório no cadastro; usado quando a planilha não diz qual é. */
-    private const SEM_SETOR = 'Sem setor';
-
     /** Mesma lista oferecida pela tela (src/utils/alocacao.ts). */
     private const SETORES_PADRAO = [
         'TI', 'Financeiro', 'RH', 'Comercial', 'Diretoria', 'Recepção', 'Operações',
@@ -82,10 +79,10 @@ class ImportacaoEquipamentos
         $linhas = $this->separarSetorEPessoa($linhas);
         $resultado = $this->classificar($linhas);
         $avisos = $this->avisos($foraDasColunas, $linhas);
-        $semSetor = array_filter($resultado['novos'], fn ($l) => $l['setor'] === self::SEM_SETOR && $l['pessoa'] !== null);
+        $semSetor = array_filter($resultado['novos'], fn ($l) => $l['setor'] === Equipamento::SEM_SETOR && $l['pessoa'] !== null);
         if ($semSetor) {
             $avisos[] = 'Não reconheci o setor de: '.implode(', ', array_unique(array_column($semSetor, 'pessoa')))
-                .'. O texto entra como pessoa, em "'.self::SEM_SETOR.'"; ajuste depois em "Editar / Transferir".';
+                .'. O texto entra como pessoa, em "'.Equipamento::SEM_SETOR.'"; ajuste depois em "Editar / Transferir".';
         }
 
         return ['encontrados' => count($linhas)] + $resultado + ['avisos' => $avisos];
@@ -229,7 +226,7 @@ class ImportacaoEquipamentos
 
         foreach ($linhas as &$linha) {
             if ($linha['setor'] === null) {
-                $linha['setor'] = self::SEM_SETOR;
+                $linha['setor'] = Equipamento::SEM_SETOR;
 
                 continue;
             }
@@ -247,7 +244,7 @@ class ImportacaoEquipamentos
                 }
             }
             if ($setor === null) {
-                [$setor, $pessoa] = [self::SEM_SETOR, $texto];
+                [$setor, $pessoa] = [Equipamento::SEM_SETOR, $texto];
             }
             [$linha['setor'], $linha['pessoa']] = [$setor, $pessoa];
         }

@@ -17,10 +17,10 @@ class UsuarioController extends Controller
 {
     public function index(Request $request): AnonymousResourceCollection
     {
-        $query = User::orderBy('name');
+        $query = User::orderBy('name')->orderBy('id');
 
-        if ($busca = $request->query('search')) {
-            $like = $this->termoLike((string) $busca);
+        if ($busca = $this->busca($request)) {
+            $like = $this->termoLike($busca);
             $query->where(fn ($q) => $q->where('name', 'like', $like)->orWhere('email', 'like', $like));
         }
 
@@ -64,9 +64,11 @@ class UsuarioController extends Controller
             $dados['password'] = Hash::make($dados['password']);
         }
 
+        // A validação aceita false, 0 e "0": normaliza para as regras abaixo valerem em todos os formatos.
+        $desativar = array_key_exists('ativo', $dados) && ! $request->boolean('ativo');
         $role = $dados['role'] ?? $usuario->role->value;
 
-        if ($usuario->is($request->user()) && (($dados['ativo'] ?? true) === false || $role !== Role::Admin->value)) {
+        if ($usuario->is($request->user()) && ($desativar || $role !== Role::Admin->value)) {
             abort(422, 'Não pode desativar nem rebaixar o seu próprio utilizador.');
         }
 
@@ -79,7 +81,7 @@ class UsuarioController extends Controller
         }
         $usuario->save();
 
-        if ((($dados['ativo'] ?? true) === false || isset($dados['password'])) && ! $usuario->is($request->user())) {
+        if (($desativar || isset($dados['password'])) && ! $usuario->is($request->user())) {
             app(JwtService::class)->revokeAllForUser($usuario);
         }
 

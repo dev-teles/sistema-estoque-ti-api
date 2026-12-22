@@ -13,9 +13,9 @@ class FornecedorController extends Controller
     {
         $query = Fornecedor::orderBy('nome');
 
-        if ($busca = $request->query('search')) {
-            $digitos = preg_replace('/\D/', '', (string) $busca);
-            $likeNome = $this->termoLike((string) $busca);
+        if ($busca = $this->busca($request)) {
+            $digitos = preg_replace('/\D/', '', $busca);
+            $likeNome = $this->termoLike($busca);
             $query->where(function ($q) use ($likeNome, $digitos) {
                 $q->where('nome', 'like', $likeNome);
                 if ($digitos !== '') {
@@ -29,7 +29,7 @@ class FornecedorController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $request->merge(['cnpj' => preg_replace('/\D/', '', (string) $request->input('cnpj'))]);
+        $this->normalizarCnpj($request);
 
         $dados = $request->validate([
             'nome' => ['required', 'string', 'min:2', 'max:150'],
@@ -44,9 +44,7 @@ class FornecedorController extends Controller
 
     public function update(Request $request, Fornecedor $fornecedor): JsonResponse
     {
-        if ($request->has('cnpj')) {
-            $request->merge(['cnpj' => preg_replace('/\D/', '', (string) $request->input('cnpj'))]);
-        }
+        $this->normalizarCnpj($request);
 
         $dados = $request->validate([
             'nome' => ['sometimes', 'string', 'min:2', 'max:150'],
@@ -59,5 +57,14 @@ class FornecedorController extends Controller
         $fornecedor->update($dados);
 
         return response()->json(['data' => $fornecedor]);
+    }
+
+    /** Guarda só os dígitos; o que não for texto segue como veio e é recusado na validação. */
+    private function normalizarCnpj(Request $request): void
+    {
+        $cnpj = $request->input('cnpj');
+        if (is_string($cnpj) || is_int($cnpj)) {
+            $request->merge(['cnpj' => preg_replace('/\D/', '', (string) $cnpj)]);
+        }
     }
 }

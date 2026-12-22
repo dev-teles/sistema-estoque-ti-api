@@ -115,9 +115,10 @@ class RelatorioController extends Controller
 
         $itens = Item::with(['categoria:id,nome', 'estoque'])->orderBy('nome')->get()
             ->map(function (Item $item) use ($consumo, $janela) {
-                $diario = round(((int) ($consumo[$item->id] ?? 0)) / $janela, 2);
+                $consumido = (int) ($consumo[$item->id] ?? 0);
+                $diario = $consumido / $janela;
                 $disponivel = $item->estoque?->saldo_disponivel ?? 0;
-                $pontoPedido = $item->quantidade_minima + (int) ceil($diario * $item->lead_time_dias);
+                $pontoPedido = $item->quantidade_minima + (int) ceil($consumido * $item->lead_time_dias / $janela);
 
                 return [
                     'item_id' => $item->id,
@@ -128,9 +129,9 @@ class RelatorioController extends Controller
                     'saldo_disponivel' => $disponivel,
                     'quantidade_minima' => $item->quantidade_minima,
                     'lead_time_dias' => $item->lead_time_dias,
-                    'consumo_medio_diario' => $diario,
+                    'consumo_medio_diario' => round($diario, 2),
                     'ponto_pedido' => $pontoPedido,
-                    'dias_cobertura' => $diario > 0 ? (int) floor($disponivel / $diario) : null,
+                    'dias_cobertura' => $diario > 0 ? (int) floor($disponivel * $janela / $consumido) : null,
                     'sugestao_compra' => max(0, $pontoPedido * 2 - $disponivel),
                     'status_reposicao' => $item->estoque?->statusReposicao($item->quantidade_minima) ?? 'critico',
                 ];

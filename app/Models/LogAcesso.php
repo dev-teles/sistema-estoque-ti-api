@@ -46,7 +46,7 @@ class LogAcesso extends Model
         static::forceCreate([
             'user_id' => $user?->id,
             'evento' => $evento,
-            'email' => $email ?? $user?->email,
+            'email' => ($email ??= $user?->email) === null ? null : mb_substr($email, 0, 150),
             'rota' => $request ? mb_substr($request->method().' '.$request->path(), 0, 255) : null,
             'ip' => $request?->ip(),
             'user_agent' => $request ? mb_substr((string) $request->userAgent(), 0, 255) : null,
