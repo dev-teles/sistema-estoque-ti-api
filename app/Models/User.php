@@ -64,7 +64,7 @@ class User extends Authenticatable
             $actor = static::rlsUser();
             if ($actor && ! $actor->isAdmin()) {
                 if ((int) $target->id !== (int) $actor->id || $target->isDirty(['role', 'ativo'])) {
-                    throw new AuthorizationException('RLS: apenas admin pode alterar outros utilizadores ou privilégios.');
+                    throw new AuthorizationException('RLS: apenas admin pode alterar outros usuários ou privilégios.');
                 }
             }
         });

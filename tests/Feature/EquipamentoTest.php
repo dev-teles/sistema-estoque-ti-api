@@ -189,7 +189,7 @@ class EquipamentoTest extends TestCase
         $this->entrar('gestor');
 
         $this->post('/api/equipamentos', ['arquivo' => $this->planilhaDaEquipe()])
-            ->assertStatus(422)->assertJsonPath('message', 'Upload de ficheiros não é permitido nesta rota.');
+            ->assertStatus(422)->assertJsonPath('message', 'Upload de arquivos não é permitido nesta rota.');
     }
 
     public function test_operador_cadastra_e_edita_mas_nao_importa_nem_exclui(): void

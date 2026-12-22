@@ -12,12 +12,12 @@ class CriarAdminInicial extends Command
 {
     protected $signature = 'estoque:criar-admin';
 
-    protected $description = 'Cria o admin inicial quando ainda não existe nenhum utilizador';
+    protected $description = 'Cria o admin inicial quando ainda não existe nenhum usuário';
 
     public function handle(): int
     {
         if (User::exists()) {
-            $this->info('Já existem utilizadores: nenhum admin inicial foi criado.');
+            $this->info('Já existem usuários: nenhum admin inicial foi criado.');
 
             return self::SUCCESS;
         }

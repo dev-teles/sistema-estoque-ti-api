@@ -33,7 +33,7 @@ class AuthController extends Controller
 
         if (! $user->ativo) {
             LogAcesso::registrar('login_falhou', $user);
-            throw ValidationException::withMessages(['email' => 'Utilizador inativo. Contacte o administrador.']);
+            throw ValidationException::withMessages(['email' => 'Usuário inativo. Fale com o administrador.']);
         }
 
         // O navegador pode ainda ter a sessão de outra pessoa: a partir daqui quem age é quem entrou.
@@ -62,7 +62,7 @@ class AuthController extends Controller
         $this->jwt->revokeToken($this->jwt->extractToken($request));
         LogAcesso::registrar('logout', $request->user());
 
-        return response()->json(['message' => 'Sessão terminada.'])
+        return response()->json(['message' => 'Sessão encerrada.'])
             ->withCookie($this->jwt->forgetCookie());
     }
 

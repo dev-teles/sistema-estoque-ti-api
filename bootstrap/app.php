@@ -4,6 +4,7 @@ use App\Http\Middleware\BotProtection;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\SanitizeInput;
 use App\Models\LogAcesso;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\MassAssignmentException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
@@ -11,6 +12,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -48,8 +50,22 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $exceptions->render(function (NotFoundHttpException $e, Request $request) {
-            if ($request->is('api/*') && $e->getPrevious() instanceof ModelNotFoundException) {
-                return response()->json(['message' => 'Registo não encontrado.'], 404);
+            if ($request->is('api/*')) {
+                $registro = $e->getPrevious() instanceof ModelNotFoundException;
+
+                return response()->json(['message' => $registro ? 'Registro não encontrado.' : 'Rota não encontrada.'], 404);
+            }
+        });
+
+        $exceptions->render(function (MethodNotAllowedHttpException $e, Request $request) {
+            if ($request->is('api/*')) {
+                return response()->json(['message' => 'Método não permitido nesta rota.'], 405, $e->getHeaders());
+            }
+        });
+
+        $exceptions->render(function (AuthenticationException $e, Request $request) {
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return response()->json(['message' => 'Sessão encerrada ou inexistente. Entre novamente.'], 401);
             }
         });
 

@@ -7,9 +7,11 @@ use App\Models\Concerns\HasRowLevelSecurity;
 use App\Models\Item;
 use App\Models\Reserva;
 use App\Models\User;
+use App\Services\JwtService;
 use App\Services\LedgerService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -223,5 +225,46 @@ class RobustezTest extends TestCase
     public function test_acesso_sem_login_responde_401_mesmo_sem_pedir_json(): void
     {
         $this->get('/api/auth/me')->assertUnauthorized()->assertJsonStructure(['message']);
+    }
+
+    public function test_admin_que_troca_a_propria_senha_na_equipe_encerra_as_outras_sessoes(): void
+    {
+        $admin = User::factory()->admin()->create(['password' => 'password']);
+        $entrar = function () use ($admin) {
+            $this->app['auth']->forgetGuards();
+
+            return $this->postJson('/api/auth/login', ['email' => $admin->email, 'password' => 'password'])->json('token');
+        };
+        $situacao = function (string $token) {
+            $this->app['auth']->forgetGuards();
+
+            return $this->getJson('/api/auth/me', ['Authorization' => "Bearer $token"])->status();
+        };
+        [$outra, $atual] = [$entrar(), $entrar()];
+        $this->assertSame(200, $situacao($outra));
+
+        $this->app['auth']->forgetGuards();
+        $resposta = $this->putJson("/api/usuarios/{$admin->id}", ['password' => 'nova-senha-1'], ['Authorization' => "Bearer $atual"])->assertOk();
+
+        $this->assertSame(401, $situacao($outra));
+        $novo = $resposta->getCookie(JwtService::COOKIE_NAME, false)?->getValue();
+        $this->assertNotNull($novo);
+        $this->assertSame(200, $situacao(Crypt::decryptString($novo)));
+    }
+
+    public function test_mensagens_da_api_saem_em_portugues(): void
+    {
+        $this->getJson('/api/estoque')->assertUnauthorized()
+            ->assertJsonPath('message', 'Sessão encerrada ou inexistente. Entre novamente.');
+
+        $this->actingAs(User::factory()->gestor()->create(), 'jwt');
+        $this->postJson('/api/catalogo', [])->assertStatus(422)
+            ->assertJsonPath('message', 'O campo nome é obrigatório. (e mais 2 erros)')
+            ->assertJsonPath('errors.quantidade_minima.0', 'O campo quantidade mínima é obrigatório.');
+        $this->postJson('/api/estoque/saida', ['item_id' => $this->item()->id, 'quantidade' => 1, 'motivo' => 'transferencia'])
+            ->assertJsonPath('message', 'O campo destino é obrigatório quando motivo for transferência.');
+        $this->getJson('/api/catalogo/999')->assertNotFound()->assertJsonPath('message', 'Registro não encontrado.');
+        $this->getJson('/api/nao-existe')->assertNotFound()->assertJsonPath('message', 'Rota não encontrada.');
+        $this->getJson('/api/categorias/1')->assertStatus(405)->assertJsonPath('message', 'Método não permitido nesta rota.');
     }
 }

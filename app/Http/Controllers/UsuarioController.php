@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Services\JwtService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Hash;
@@ -48,7 +49,7 @@ class UsuarioController extends Controller
         return new UserResource($usuario->refresh());
     }
 
-    public function update(Request $request, User $usuario): UserResource
+    public function update(Request $request, User $usuario): JsonResponse
     {
         $dados = $request->validate([
             'name' => ['sometimes', 'string', 'max:150'],
@@ -69,7 +70,7 @@ class UsuarioController extends Controller
         $role = $dados['role'] ?? $usuario->role->value;
 
         if ($usuario->is($request->user()) && ($desativar || $role !== Role::Admin->value)) {
-            abort(422, 'Não pode desativar nem rebaixar o seu próprio utilizador.');
+            abort(422, 'Você não pode desativar nem rebaixar a própria conta.');
         }
 
         $usuario->fill(array_intersect_key($dados, array_flip(['name', 'email', 'password'])));
@@ -81,10 +82,18 @@ class UsuarioController extends Controller
         }
         $usuario->save();
 
-        if (($desativar || isset($dados['password'])) && ! $usuario->is($request->user())) {
-            app(JwtService::class)->revokeAllForUser($usuario);
+        $resposta = (new UserResource($usuario))->response();
+
+        if ($desativar || isset($dados['password'])) {
+            $jwt = app(JwtService::class);
+            $jwt->revokeAllForUser($usuario);
+
+            // Quem troca a própria senha continua logado só neste navegador.
+            if ($usuario->is($request->user())) {
+                $resposta->withCookie($jwt->makeCookie($jwt->issue($usuario)['token']));
+            }
         }
 
-        return new UserResource($usuario);
+        return $resposta;
     }
 }

@@ -55,7 +55,7 @@ class Movimentacao extends Model
         static::creating(function (Movimentacao $mov) {
             if ($user = static::rlsUser()) {
                 if ($mov->user_id && (int) $mov->user_id !== (int) $user->id) {
-                    throw new AuthorizationException('RLS: user_id da movimentação deve pertencer ao utilizador autenticado.');
+                    throw new AuthorizationException('RLS: user_id da movimentação deve pertencer ao usuário autenticado.');
                 }
                 $mov->user_id = $user->id;
                 if ($mov->tipo === self::TIPO_ESTORNO) {

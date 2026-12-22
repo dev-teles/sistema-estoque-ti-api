@@ -543,7 +543,7 @@ class EstoqueTest extends TestCase
             'quantidade_minima' => 1,
             'arquivo' => $arquivoMalicioso,
         ], ['Accept' => 'application/json'])->assertStatus(422)
-            ->assertJsonPath('message', 'Upload de ficheiros não é permitido nesta rota.');
+            ->assertJsonPath('message', 'Upload de arquivos não é permitido nesta rota.');
 
         // 2. Validação de input: CNPJ com dígitos repetidos e telefone com caracteres inválidos são rejeitados
         $this->postJson('/api/fornecedores', [

@@ -96,7 +96,7 @@ class AuvoController extends Controller
     private function reservaExistente(Reserva $reserva): JsonResponse
     {
         return response()->json([
-            'message' => 'Reserva já registada para esta tarefa do Auvo.',
+            'message' => 'Reserva já registrada para esta tarefa do Auvo.',
             'reserva_id' => $reserva->id,
         ]);
     }

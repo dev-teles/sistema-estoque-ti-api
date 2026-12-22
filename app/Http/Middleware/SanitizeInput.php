@@ -111,12 +111,12 @@ class SanitizeInput
 
         if ($files !== []) {
             if (! in_array($request->path(), self::ALLOWED_UPLOAD_ROUTES, true)) {
-                return 'Upload de ficheiros não é permitido nesta rota.';
+                return 'Upload de arquivos não é permitido nesta rota.';
             }
 
             foreach ( new \RecursiveIteratorIterator(new \RecursiveArrayIterator($files)) as $file) {
                 if (! $file instanceof UploadedFile || ! $file->isValid()) {
-                    return 'Ficheiro enviado é inválido ou está corrompido.';
+                    return 'Arquivo enviado é inválido ou está corrompido.';
                 }
 
                 $originalName = $file->getClientOriginalName();
@@ -130,11 +130,11 @@ class SanitizeInput
                     ! in_array($ext, self::ALLOWED_EXTENSIONS, true) ||
                     ! in_array($realMime, self::ALLOWED_MIMES, true)
                 ) {
-                    return 'Tipo ou extensão de ficheiro não permitido por motivos de segurança.';
+                    return 'Tipo ou extensão de arquivo não permitido por motivos de segurança.';
                 }
 
                 if ($file->getSize() > self::MAX_FILE_BYTES) {
-                    return 'O ficheiro excede o tamanho máximo permitido (5 MB).';
+                    return 'O arquivo excede o tamanho máximo permitido (5 MB).';
                 }
             }
         }

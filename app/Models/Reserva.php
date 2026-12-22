@@ -32,7 +32,7 @@ class Reserva extends Model
         static::creating(function (Reserva $reserva) {
             if ($user = static::rlsUser()) {
                 if ($reserva->user_id && (int) $reserva->user_id !== (int) $user->id) {
-                    throw new AuthorizationException('RLS: user_id da reserva deve pertencer ao utilizador autenticado.');
+                    throw new AuthorizationException('RLS: user_id da reserva deve pertencer ao usuário autenticado.');
                 }
                 $reserva->user_id = $user->id;
             }

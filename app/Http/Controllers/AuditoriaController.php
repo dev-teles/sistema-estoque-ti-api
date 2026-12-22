@@ -121,7 +121,7 @@ class AuditoriaController extends Controller
             }
         });
 
-        return response()->json(['message' => 'Contagem registada.', 'total_contado' => $auditoria->contagens()->count()]);
+        return response()->json(['message' => 'Contagem registrada.', 'total_contado' => $auditoria->contagens()->count()]);
     }
 
     /** Pré-visualização das divergências para aprovação do gestor. */

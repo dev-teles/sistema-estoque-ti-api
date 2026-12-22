@@ -213,7 +213,7 @@ class LedgerService
     {
         $user = auth()->user();
         if (! $user instanceof User) {
-            throw new RegraNegocioException('Utilizador não autenticado.', 401);
+            throw new RegraNegocioException('Usuário não autenticado.', 401);
         }
 
         return $user->id;
