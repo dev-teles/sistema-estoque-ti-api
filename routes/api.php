@@ -6,6 +6,7 @@ use App\Http\Controllers\AuvoController;
 use App\Http\Controllers\CatalogoController;
 use App\Http\Controllers\CategoriaController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EquipamentoController;
 use App\Http\Controllers\EstoqueController;
 use App\Http\Controllers\FornecedorController;
 use App\Http\Controllers\LogAcessoController;
@@ -88,6 +89,14 @@ Route::middleware(['auth:jwt', 'throttle:api'])->group(function () {
     Route::post('reservas', [ReservaController::class, 'store']);
     Route::post('reservas/{reserva}/confirmar', [ReservaController::class, 'confirmar']);
     Route::post('reservas/{reserva}/cancelar', [ReservaController::class, 'cancelar']);
+
+    // 6b. Equipamentos serializados (notebooks, impressoras por setor/pessoa)
+    Route::get('equipamentos', [EquipamentoController::class, 'index']);
+    Route::post('equipamentos', [EquipamentoController::class, 'store']);
+    Route::put('equipamentos/{equipamento}', [EquipamentoController::class, 'update']);
+    Route::delete('equipamentos/{equipamento}', [EquipamentoController::class, 'destroy'])->middleware('role:admin,gestor');
+    Route::post('equipamentos/importar/previa', [EquipamentoController::class, 'previa'])->middleware('role:admin,gestor');
+    Route::post('equipamentos/importar', [EquipamentoController::class, 'importar'])->middleware('role:admin,gestor');
 
     // 7. Auditoria e inventário cíclico
     Route::get('auditorias', [AuditoriaController::class, 'index']);
