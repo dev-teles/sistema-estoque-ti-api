@@ -5,7 +5,7 @@ Referência de todas as rotas, definidas em [`routes/api.php`](../routes/api.php
 - **Base:** `/api`
 - **Formato:** JSON. A importação de equipamentos é a exceção e recebe `multipart/form-data`.
 - **Datas:** ISO 8601 em UTC. Filtros por dia ou mês usam o horário de São Paulo.
-- **Perfis:** `operador`, `gestor` e `admin`. Nas tabelas, "todos" significa qualquer usuário logado.
+- **Perfis:** `gestor` (Operador de TI) e `admin`. O antigo perfil `operador` não existe mais. Nas tabelas, "todos" significa qualquer usuário logado.
 
 ## Autenticação
 
@@ -71,7 +71,7 @@ Resposta do login:
     "name": "Ana Souza",
     "email": "ana@exemplo.com",
     "role": "gestor",
-    "role_label": "Gestor de TI",
+    "role_label": "Operador de TI",
     "ativo": true,
     "ultimo_login_em": "2026-12-22T12:00:00+00:00",
     "created_at": "2026-11-05T12:00:00+00:00"

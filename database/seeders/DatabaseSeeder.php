@@ -29,8 +29,8 @@ class DatabaseSeeder extends Seeder
         }
 
         User::forceCreate(['name' => 'Admin TI', 'email' => 'admin@estoque.local', 'password' => 'password', 'role' => Role::Admin]);
-        $gestorTi = User::forceCreate(['name' => 'Gestora de TI', 'email' => 'gestor.ti@estoque.local', 'password' => 'password', 'role' => Role::Gestor]);
-        $operTi = User::forceCreate(['name' => 'Operador de Suporte TI', 'email' => 'operador.ti@estoque.local', 'password' => 'password', 'role' => Role::Operador]);
+        $gestorTi = User::forceCreate(['name' => 'Operadora de TI', 'email' => 'gestor.ti@estoque.local', 'password' => 'password', 'role' => Role::Gestor]);
+        $operTi = User::forceCreate(['name' => 'Operador de Suporte TI', 'email' => 'operador.ti@estoque.local', 'password' => 'password', 'role' => Role::Gestor]);
 
         $fornTech = Fornecedor::create(['nome' => 'TechDistribuidora Hardware Ltda', 'cnpj' => '12345678000190', 'contato_nome' => 'Carla Mendes', 'email' => 'vendas@techdist.com.br', 'telefone' => '(11) 4002-8922']);
         $fornCabo = Fornecedor::create(['nome' => 'Conecta Cabos e Redes', 'cnpj' => '98765432000110', 'contato_nome' => 'Rui Alves', 'email' => 'comercial@conectacabos.com.br', 'telefone' => '(11) 3555-0199']);

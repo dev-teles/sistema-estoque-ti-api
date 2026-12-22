@@ -62,7 +62,7 @@ class RobustezTest extends TestCase
 
     public function test_login_funciona_com_a_sessao_de_outro_utilizador_ainda_ativa(): void
     {
-        $operador = User::factory()->operador()->create();
+        $operador = User::factory()->gestor()->create();
         $outro = User::factory()->gestor()->create();
         $token = $this->postJson('/api/auth/login', ['email' => $operador->email, 'password' => 'password'])->json('token');
         $this->app['auth']->forgetGuards();
@@ -75,7 +75,7 @@ class RobustezTest extends TestCase
     public function test_desativacao_vale_para_qualquer_formato_de_falso(): void
     {
         $admin = User::factory()->admin()->create();
-        $alvo = User::factory()->operador()->create();
+        $alvo = User::factory()->gestor()->create();
         $token = $this->postJson('/api/auth/login', ['email' => $alvo->email, 'password' => 'password'])->json('token');
         $this->app['auth']->forgetGuards();
         $this->actingAs($admin, 'jwt');
@@ -109,7 +109,7 @@ class RobustezTest extends TestCase
         $this->actingAs(User::factory()->admin()->create(['name' => 'Igual']), 'jwt');
         foreach (range(1, 30) as $i) {
             $this->item(['nome' => 'Igual', 'descricao' => str_repeat((string) $i, 50)]);
-            User::factory()->operador()->create(['name' => 'Igual']);
+            User::factory()->gestor()->create(['name' => 'Igual']);
         }
 
         foreach (['catalogo', 'estoque', 'estoque?sort=saldo', 'estoque?sort=status', 'usuarios'] as $rota) {
@@ -146,7 +146,7 @@ class RobustezTest extends TestCase
     public function test_reservas_com_status_vazio_lista_as_pendentes(): void
     {
         $item = $this->item();
-        $this->actingAs(User::factory()->operador()->create(), 'jwt');
+        $this->actingAs(User::factory()->gestor()->create(), 'jwt');
         app(LedgerService::class)->entrada($item, 5);
         app(LedgerService::class)->reservar($item, 1, 'Ana');
 
@@ -176,7 +176,7 @@ class RobustezTest extends TestCase
         config(['services.auvo.key' => 'chave', 'services.auvo.token' => 'token', 'services.auvo.url' => 'https://auvo.test/v2']);
         Cache::forget('auvo_access_token');
         Http::preventStrayRequests();
-        $this->actingAs(User::factory()->operador()->create(), 'jwt');
+        $this->actingAs(User::factory()->gestor()->create(), 'jwt');
     }
 
     public function test_auvo_aceita_resposta_sem_campos_opcionais(): void
@@ -212,7 +212,7 @@ class RobustezTest extends TestCase
 
     public function test_numero_de_tarefa_enorme_nao_gera_erro_interno(): void
     {
-        $this->actingAs(User::factory()->operador()->create(), 'jwt');
+        $this->actingAs(User::factory()->gestor()->create(), 'jwt');
 
         $this->getJson('/api/auvo/tarefas/99999999999999999999')->assertNotFound();
         $this->getJson('/api/catalogo/99999999999999999999')->assertMethodNotAllowed(); // o caminho só existe para PUT/DELETE
@@ -228,6 +228,16 @@ class RobustezTest extends TestCase
     public function test_acesso_sem_login_responde_401_mesmo_sem_pedir_json(): void
     {
         $this->get('/api/auth/me')->assertUnauthorized()->assertJsonStructure(['message']);
+    }
+
+    public function test_cargo_operador_antigo_nao_existe_mais(): void
+    {
+        $this->actingAs(User::factory()->admin()->create(), 'jwt');
+        $novo = ['name' => 'Novo Técnico', 'email' => 'novo.tecnico@estoque.local', 'password' => 'SenhaForte123'];
+
+        $this->postJson('/api/usuarios', $novo + ['role' => 'operador'])->assertStatus(422)->assertJsonValidationErrors('role');
+        $this->postJson('/api/usuarios', $novo + ['role' => 'gestor'])
+            ->assertCreated()->assertJsonPath('data.role_label', 'Operador de TI');
     }
 
     public function test_admin_que_troca_a_propria_senha_na_equipe_encerra_as_outras_sessoes(): void

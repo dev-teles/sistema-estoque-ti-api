@@ -36,7 +36,7 @@ class AuvoTest extends TestCase
     public function test_dados_ficticios_so_existem_fora_de_producao(): void
     {
         config(['services.auvo.key' => null, 'services.auvo.token' => null]);
-        $this->actingAs(User::factory()->operador()->create(), 'jwt');
+        $this->actingAs(User::factory()->gestor()->create(), 'jwt');
 
         $this->getJson('/api/auvo/tarefas/123')->assertOk()->assertJsonPath('data.modo_demo', true);
 
@@ -50,7 +50,8 @@ class AuvoTest extends TestCase
     public function test_webhook_repetido_nao_duplica_a_reserva(): void
     {
         config(['services.auvo.webhook_secret' => 'segredo-de-teste']);
-        $operador = User::factory()->operador()->create();
+        User::factory()->admin()->create(); // o webhook registra em nome de um Operador de TI, não do admin
+        $operador = User::factory()->gestor()->create();
         $categoria = Categoria::create(['nome' => 'Periféricos']);
         $itens = collect(['Mouse', 'Teclado'])->map(fn ($nome) => Item::create(['categoria_id' => $categoria->id, 'nome' => $nome, 'quantidade_minima' => 1]));
         $this->actingAs($operador, 'jwt');
@@ -66,6 +67,7 @@ class AuvoTest extends TestCase
         $id = $enviar(77, $itens[0])->assertCreated()->json('reserva_id');
         $enviar(77, $itens[0])->assertOk()->assertJsonPath('reserva_id', $id);
         $this->assertSame(1, Reserva::count());
+        $this->assertSame($operador->id, Reserva::first()->user_id);
         $this->assertSame(2, $itens[0]->estoque()->first()->saldo_reservado);
 
         // Outro item da mesma tarefa, ou outra tarefa, continua a gerar reserva.

@@ -39,12 +39,9 @@ class PerfisTest extends TestCase
     public static function acessosNegados(): array
     {
         $casos = [];
+        // Só o admin cuida de usuários e logs; o Operador de TI (cargo "gestor") pode todo o resto.
         foreach (self::SO_ADMIN as $rota) {
-            $casos["operador: $rota"] = ['operador', $rota];
-            $casos["gestor: $rota"] = ['gestor', $rota];
-        }
-        foreach (self::GESTOR_E_ADMIN as $rota) {
-            $casos["operador: $rota"] = ['operador', $rota];
+            $casos["operador de TI: $rota"] = ['gestor', $rota];
         }
 
         return $casos;

@@ -45,7 +45,7 @@ php artisan serve
 
 O `estoque:criar-admin` só cria a conta quando ainda não existe nenhum usuário.
 
-Para testar com dados fictícios, use um banco separado e troque os dois comandos do meio por `php artisan migrate --seed`. O seeder cria três contas (`admin@estoque.local`, `gestor.ti@estoque.local` e `operador.ti@estoque.local`), todas com a senha `password`. Ele se recusa a rodar em produção.
+Para testar com dados fictícios, use um banco separado e troque os dois comandos do meio por `php artisan migrate --seed`. O seeder cria três contas: `admin@estoque.local` (Admin) e `gestor.ti@estoque.local` e `operador.ti@estoque.local` (ambas Operador de TI), todas com a senha `password`. Ele se recusa a rodar em produção.
 
 ### Interface
 
@@ -108,17 +108,16 @@ A API também tem fornecedores, notas fiscais e auditoria de inventário, que ai
 
 ### Perfis
 
-| Ação | Operador | Gestor | Admin |
-| --- | --- | --- | --- |
-| Consultar o estoque, dar entrada e saída | sim | sim | sim |
-| Reservar, entregar e cancelar retiradas | sim | sim | sim |
-| Cadastrar e editar equipamentos | sim | sim | sim |
-| Informar contagens de auditoria | sim | sim | sim |
-| Excluir e importar equipamentos | não | sim | sim |
-| Cadastrar, editar e inativar itens; cadastrar e editar categorias e fornecedores | não | sim | sim |
-| Estornar, consultar e registrar notas fiscais, gerar relatórios | não | sim | sim |
-| Iniciar, conferir e finalizar auditorias | não | sim | sim |
-| Gerenciar contas e ver o registro de acessos | não | não | sim |
+Dois perfis: **Operador de TI** (guardado como `gestor`, o antigo Gestor de TI) e **Admin**.
+
+| Ação | Operador de TI | Admin |
+| --- | --- | --- |
+| Consultar o estoque, dar entrada e saída; reservar, entregar e cancelar retiradas | sim | sim |
+| Cadastrar, editar, excluir e importar equipamentos | sim | sim |
+| Cadastrar, editar e inativar itens; categorias, fornecedores e clínicas | sim | sim |
+| Estornar, consultar e registrar notas fiscais, gerar relatórios | sim | sim |
+| Contar, iniciar, conferir e finalizar auditorias | sim | sim |
+| Gerenciar contas e ver o registro de acessos | não | sim |
 
 ## Regras principais
 

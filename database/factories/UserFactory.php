@@ -28,7 +28,7 @@ class UserFactory extends Factory
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'password' => static::$password ??= Hash::make('password'),
-            'role' => Role::Operador,
+            'role' => Role::Gestor,
             'ativo' => true,
         ];
     }
@@ -38,13 +38,9 @@ class UserFactory extends Factory
         return $this->state(fn () => ['role' => Role::Admin]);
     }
 
+    /** Operador de TI: o cargo é guardado como "gestor". */
     public function gestor(): static
     {
         return $this->state(fn () => ['role' => Role::Gestor]);
-    }
-
-    public function operador(): static
-    {
-        return $this->state(fn () => ['role' => Role::Operador]);
     }
 }

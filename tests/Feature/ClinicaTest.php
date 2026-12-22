@@ -50,7 +50,7 @@ class ClinicaTest extends TestCase
     /** Operador logado com 10 unidades do item em estoque. */
     private function operadorComEstoque(): User
     {
-        $operador = User::factory()->operador()->create();
+        $operador = User::factory()->gestor()->create();
         $this->actingAs($operador, 'jwt');
         $this->postJson('/api/estoque/entrada', ['item_id' => $this->item->id, 'quantidade' => 10])->assertCreated();
 
@@ -260,14 +260,6 @@ class ClinicaTest extends TestCase
             ->assertJsonPath('data.0.nome', 'Sede Grupo RioMais')
             ->assertJsonPath('data.0.sede', true)
             ->assertJsonPath('data.1.nome', 'Alfa Clínica');
-    }
-
-    public function test_operador_lista_mas_nao_cadastra_clinica(): void
-    {
-        $this->actingAs(User::factory()->operador()->create(), 'jwt');
-
-        $this->getJson('/api/clinicas')->assertOk();
-        $this->postJson('/api/clinicas', ['nome' => 'Clínica X'])->assertForbidden();
     }
 
     public function test_gestor_cadastra_renomeia_e_desativa_clinica(): void
