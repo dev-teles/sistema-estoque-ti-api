@@ -21,10 +21,15 @@ class Movimentacao extends Model
     public const UPDATED_AT = null;
 
     public const TIPO_ENTRADA = 'entrada';
+
     public const TIPO_SAIDA = 'saida';
+
     public const TIPO_RESERVA = 'reserva';
+
     public const TIPO_CANCELAMENTO_RESERVA = 'cancelamento_reserva';
+
     public const TIPO_ESTORNO = 'estorno';
+
     public const TIPO_AJUSTE_AUDITORIA = 'ajuste_auditoria';
 
     public const TIPOS = [

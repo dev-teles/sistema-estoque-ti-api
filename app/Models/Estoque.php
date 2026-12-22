@@ -13,7 +13,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Estoque extends Model
 {
     public const STATUS_REGULAR = 'regular';
+
     public const STATUS_ALERTA = 'alerta';
+
     public const STATUS_CRITICO = 'critico';
 
     protected $fillable = [];

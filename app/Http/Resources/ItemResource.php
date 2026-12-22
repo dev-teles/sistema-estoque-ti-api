@@ -2,10 +2,11 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Item;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin \App\Models\Item  — corresponde à interface `ItemCatalogo` no frontend. */
+/** @mixin Item  — corresponde à interface `ItemCatalogo` no frontend. */
 class ItemResource extends JsonResource
 {
     public function toArray(Request $request): array

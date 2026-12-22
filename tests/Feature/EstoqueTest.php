@@ -3,11 +3,19 @@
 namespace Tests\Feature;
 
 use App\Models\Categoria;
+use App\Models\Fornecedor;
 use App\Models\Item;
+use App\Models\LogAcesso;
 use App\Models\Movimentacao;
+use App\Models\Reserva;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\MassAssignmentException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use LogicException;
 use Tests\TestCase;
 
@@ -16,6 +24,7 @@ class EstoqueTest extends TestCase
     use RefreshDatabase;
 
     private Categoria $categoria;
+
     private Item $item;
 
     protected function setUp(): void
@@ -324,16 +333,16 @@ class EstoqueTest extends TestCase
         $operador = $this->operador();
         $gestor = $this->gestor();
 
-        \App\Models\LogAcesso::registrar('login', $operador);
-        \App\Models\LogAcesso::registrar('login', $gestor);
+        LogAcesso::registrar('login', $operador);
+        LogAcesso::registrar('login', $gestor);
 
         $this->actingAs($operador, 'jwt');
 
         // Global Scope RLS: operador só enxerga os próprios logs de acesso
-        $this->assertSame(1, \App\Models\LogAcesso::count());
+        $this->assertSame(1, LogAcesso::count());
 
         // Write Guard RLS: operador não pode alterar outro usuário nem criar item diretamente no Model
-        $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
+        $this->expectException(AuthorizationException::class);
         $gestor->update(['name' => 'Hack']);
     }
 
@@ -342,7 +351,7 @@ class EstoqueTest extends TestCase
         $gestor = $this->gestor();
         $this->actingAs($gestor, 'jwt');
 
-        $fornecedor = \App\Models\Fornecedor::create([
+        $fornecedor = Fornecedor::create([
             'nome' => 'Fornecedor Seguro Ltda',
             'cnpj' => '11222333000188',
             'contato_nome' => 'João Silva',
@@ -359,14 +368,14 @@ class EstoqueTest extends TestCase
             'justificativa' => 'Placa queimada por surto elétrico',
         ])->assertCreated();
 
-        $rawFornecedor = \Illuminate\Support\Facades\DB::table('fornecedores')->where('id', $fornecedor->id)->first();
+        $rawFornecedor = DB::table('fornecedores')->where('id', $fornecedor->id)->first();
         $this->assertNotSame('segredo@fornecedor.com.br', $rawFornecedor->email);
         $this->assertStringNotContainsString('segredo@fornecedor.com.br', (string) $rawFornecedor->email);
         $this->assertNotSame('(11) 99999-8888', $rawFornecedor->telefone);
         $this->assertSame('segredo@fornecedor.com.br', $fornecedor->fresh()->email);
         $this->assertSame('(11) 99999-8888', $fornecedor->fresh()->telefone);
 
-        $rawMov = \Illuminate\Support\Facades\DB::table('movimentacoes')->where('tipo', 'saida')->first();
+        $rawMov = DB::table('movimentacoes')->where('tipo', 'saida')->first();
         $this->assertStringNotContainsString('Bancada Secreta TI', (string) $rawMov->destino);
         $this->assertStringNotContainsString('Placa queimada', (string) $rawMov->justificativa);
         $movModel = Movimentacao::findOrFail($rawMov->id);
@@ -393,7 +402,7 @@ class EstoqueTest extends TestCase
         try {
             $operador->update(['role' => 'admin', 'ativo' => false]);
             $this->fail('Esperava MassAssignmentException ao tentar alterar role/ativo em User.');
-        } catch (\Illuminate\Database\Eloquent\MassAssignmentException) {
+        } catch (MassAssignmentException) {
             $this->addToAssertionCount(1);
         }
 
@@ -402,7 +411,7 @@ class EstoqueTest extends TestCase
         try {
             $estoque->update(['saldo_fisico' => 999]);
             $this->fail('Esperava MassAssignmentException ao tentar alterar saldo_fisico em Estoque.');
-        } catch (\Illuminate\Database\Eloquent\MassAssignmentException) {
+        } catch (MassAssignmentException) {
             $this->addToAssertionCount(1);
         }
 
@@ -419,7 +428,7 @@ class EstoqueTest extends TestCase
                 'saldo_reservado_apos' => 0,
             ]);
             $this->fail('Esperava MassAssignmentException ao tentar criar Movimentacao via mass assignment.');
-        } catch (\Illuminate\Database\Eloquent\MassAssignmentException) {
+        } catch (MassAssignmentException) {
             $this->addToAssertionCount(1);
         }
 
@@ -433,8 +442,8 @@ class EstoqueTest extends TestCase
             'user_id' => 999,
         ])->assertCreated()->json('data.id');
 
-        $reserva = \App\Models\Reserva::findOrFail($reservaId);
-        $this->assertSame(\App\Models\Reserva::STATUS_RESERVADO, $reserva->status);
+        $reserva = Reserva::findOrFail($reservaId);
+        $this->assertSame(Reserva::STATUS_RESERVADO, $reserva->status);
         $this->assertSame($operador->id, $reserva->user_id);
     }
 
@@ -460,10 +469,10 @@ class EstoqueTest extends TestCase
                 'role' => 'operador',
             ])->assertCreated()->json('data.id');
 
-        $rawHash = (string) \Illuminate\Support\Facades\DB::table('users')->where('id', $novoId)->value('password');
+        $rawHash = (string) DB::table('users')->where('id', $novoId)->value('password');
         $this->assertNotSame('SenhaForte123', $rawHash);
         $this->assertStringStartsWith('$2y$', $rawHash);
-        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('SenhaForte123', $rawHash));
+        $this->assertTrue(Hash::check('SenhaForte123', $rawHash));
     }
 
     public function test_rate_limit_e_bot_protection_bloqueiam_abuso(): void
@@ -536,7 +545,7 @@ class EstoqueTest extends TestCase
         $this->actingAs($gestor, 'jwt');
 
         // 1. Tentativa de upload de arquivo executável/script em rota da API é bloqueada com 422
-        $arquivoMalicioso = \Illuminate\Http\UploadedFile::fake()->create('shell.php', 10, 'application/x-php');
+        $arquivoMalicioso = UploadedFile::fake()->create('shell.php', 10, 'application/x-php');
         $this->post('/api/catalogo', [
             'nome' => 'Item com anexo indevido',
             'categoria_id' => $this->categoria->id,

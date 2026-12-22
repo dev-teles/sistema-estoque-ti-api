@@ -11,7 +11,9 @@ use Illuminate\Support\Facades\Http;
 class AuvoService
 {
     private string $baseUrl;
+
     private ?string $apiKey;
+
     private ?string $apiToken;
 
     public function __construct()

@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Auditoria extends Model
 {
     public const STATUS_EM_ANDAMENTO = 'em_andamento';
+
     public const STATUS_FINALIZADA = 'finalizada';
 
     protected $fillable = [

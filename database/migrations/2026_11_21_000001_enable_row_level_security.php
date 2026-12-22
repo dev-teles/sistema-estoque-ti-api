@@ -34,19 +34,19 @@ return new class extends Migration
             $this->down();
 
             // 1. Logs de acesso imutáveis (append-only)
-        DB::unprepared("
+            DB::unprepared("
             CREATE TRIGGER rls_logs_acesso_no_update BEFORE UPDATE ON logs_acesso
             FOR EACH ROW SIGNAL SQLSTATE '45000'
             SET MESSAGE_TEXT = 'RLS: logs_acesso e imutavel (UPDATE bloqueado)';
         ");
-        DB::unprepared("
+            DB::unprepared("
             CREATE TRIGGER rls_logs_acesso_no_delete BEFORE DELETE ON logs_acesso
             FOR EACH ROW SIGNAL SQLSTATE '45000'
             SET MESSAGE_TEXT = 'RLS: logs_acesso e imutavel (DELETE bloqueado)';
         ");
 
-        // 2. Users: apenas admin cria/remove ou edita outras contas; não-admin só atualiza a própria linha (ex: ultimo_login_em) sem alterar role
-        DB::unprepared("
+            // 2. Users: apenas admin cria/remove ou edita outras contas; não-admin só atualiza a própria linha (ex: ultimo_login_em) sem alterar role
+            DB::unprepared("
             CREATE TRIGGER rls_users_before_insert BEFORE INSERT ON users
             FOR EACH ROW
             BEGIN
@@ -55,7 +55,7 @@ return new class extends Migration
                 END IF;
             END
         ");
-        DB::unprepared("
+            DB::unprepared("
             CREATE TRIGGER rls_users_before_update BEFORE UPDATE ON users
             FOR EACH ROW
             BEGIN
@@ -66,7 +66,7 @@ return new class extends Migration
                 END IF;
             END
         ");
-        DB::unprepared("
+            DB::unprepared("
             CREATE TRIGGER rls_users_before_delete BEFORE DELETE ON users
             FOR EACH ROW
             BEGIN
@@ -76,9 +76,9 @@ return new class extends Migration
             END
         ");
 
-        // 3. Catálogo, Categorias, Fornecedores e Notas Fiscais: escrita restrita a admin/gestor
-        foreach (['itens', 'categorias', 'fornecedores', 'notas_fiscais'] as $tabela) {
-            DB::unprepared("
+            // 3. Catálogo, Categorias, Fornecedores e Notas Fiscais: escrita restrita a admin/gestor
+            foreach (['itens', 'categorias', 'fornecedores', 'notas_fiscais'] as $tabela) {
+                DB::unprepared("
                 CREATE TRIGGER rls_{$tabela}_before_insert BEFORE INSERT ON {$tabela}
                 FOR EACH ROW
                 BEGIN
@@ -87,7 +87,7 @@ return new class extends Migration
                     END IF;
                 END
             ");
-            DB::unprepared("
+                DB::unprepared("
                 CREATE TRIGGER rls_{$tabela}_before_update BEFORE UPDATE ON {$tabela}
                 FOR EACH ROW
                 BEGIN
@@ -96,9 +96,9 @@ return new class extends Migration
                     END IF;
                 END
             ");
-        }
+            }
 
-        DB::unprepared("
+            DB::unprepared("
             CREATE TRIGGER rls_itens_before_delete BEFORE DELETE ON itens
             FOR EACH ROW
             BEGIN
@@ -108,8 +108,8 @@ return new class extends Migration
             END
         ");
 
-        // 4. Movimentações e Reservas: user_id da linha deve corresponder ao @rls_user_id da sessão
-        DB::unprepared("
+            // 4. Movimentações e Reservas: user_id da linha deve corresponder ao @rls_user_id da sessão
+            DB::unprepared("
             CREATE TRIGGER rls_movimentacoes_before_insert BEFORE INSERT ON movimentacoes
             FOR EACH ROW
             BEGIN
@@ -121,7 +121,7 @@ return new class extends Migration
                 END IF;
             END
         ");
-        DB::unprepared("
+            DB::unprepared("
             CREATE TRIGGER rls_reservas_before_insert BEFORE INSERT ON reservas
             FOR EACH ROW
             BEGIN
@@ -130,7 +130,7 @@ return new class extends Migration
                 END IF;
             END
         ");
-        } catch (\Throwable) {
+        } catch (Throwable) {
             // Em hosts MySQL compartilhados sem privilégio SUPER/TRIGGER, o RLS segue garantido pelo Trait Eloquent.
         }
     }

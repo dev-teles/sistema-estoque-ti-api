@@ -14,7 +14,9 @@ class Reserva extends Model
     use HasRowLevelSecurity;
 
     public const STATUS_RESERVADO = 'reservado';
+
     public const STATUS_ENTREGUE = 'entregue';
+
     public const STATUS_CANCELADO = 'cancelado';
 
     protected $fillable = [

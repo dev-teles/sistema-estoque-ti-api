@@ -37,7 +37,7 @@ class UsuarioController extends Controller
             'role' => ['required', new Enum(Role::class)],
         ]);
 
-        $usuario = new User();
+        $usuario = new User;
         $usuario->fill([
             'name' => $dados['name'],
             'email' => $dados['email'],

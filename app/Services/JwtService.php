@@ -14,6 +14,7 @@ use Symfony\Component\HttpFoundation\Cookie as SymfonyCookie;
 class JwtService
 {
     public const COOKIE_NAME = 'estoque_ti_jwt';
+
     private const TTL_SECONDS = 28800; // 8 horas
 
     public function issue(User $user): array

@@ -41,7 +41,7 @@ class EstoqueController extends Controller
 
         match ($request->query('sort', 'nome')) {
             'saldo' => $query->orderByRaw('(CAST(estoques.saldo_fisico AS SIGNED) - CAST(estoques.saldo_reservado AS SIGNED)) asc'),
-            'status' => $query->orderByRaw("CASE ".Estoque::statusSql()." WHEN 'critico' THEN 0 WHEN 'alerta' THEN 1 ELSE 2 END"),
+            'status' => $query->orderByRaw('CASE '.Estoque::statusSql()." WHEN 'critico' THEN 0 WHEN 'alerta' THEN 1 ELSE 2 END"),
             default => $query->orderBy('itens.nome'),
         };
         $query->orderBy('estoques.id'); // desempate: sem ele, a paginação pode repetir ou pular itens

@@ -20,13 +20,20 @@ use Symfony\Component\HttpFoundation\Response;
 class SanitizeInput
 {
     private const SKIP_KEYS = ['password', 'current_password'];
+
     private const STRIP_RESPONSE_KEYS = ['password', 'deleted_at', 'updated_at'];
+
     private const MAX_JSON_BYTES = 524288; // 512 KB
+
     private const MAX_FILE_BYTES = 5242880; // 5 MB
+
     private const ALLOWED_UPLOAD_ROUTES = ['api/equipamentos/importar/previa', 'api/equipamentos/importar'];
+
     // As rotas acima só recebem planilhas. Um .xlsx é um zip, e nem toda versão da libmagic o distingue.
     private const ALLOWED_MIMES = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip', 'application/octet-stream'];
+
     private const ALLOWED_EXTENSIONS = ['xlsx'];
+
     private const FORBIDDEN_PATTERN = '/\.(php\d*|phtml|phar|exe|sh|bat|cmd|ps1|vbs|js|mjs|jsp|asp|aspx|cgi|pl|py|rb|dll|scr|msi|jar|svg|html?|htaccess)(\.|$)/i';
 
     public function handle(Request $request, Closure $next): Response
@@ -114,7 +121,7 @@ class SanitizeInput
                 return 'Upload de arquivos não é permitido nesta rota.';
             }
 
-            foreach ( new \RecursiveIteratorIterator(new \RecursiveArrayIterator($files)) as $file) {
+            foreach (new \RecursiveIteratorIterator(new \RecursiveArrayIterator($files)) as $file) {
                 if (! $file instanceof UploadedFile || ! $file->isValid()) {
                     return 'Arquivo enviado é inválido ou está corrompido.';
                 }

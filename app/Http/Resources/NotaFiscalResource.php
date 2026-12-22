@@ -2,10 +2,11 @@
 
 namespace App\Http\Resources;
 
+use App\Models\NotaFiscal;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin \App\Models\NotaFiscal */
+/** @mixin NotaFiscal */
 class NotaFiscalResource extends JsonResource
 {
     public function toArray(Request $request): array

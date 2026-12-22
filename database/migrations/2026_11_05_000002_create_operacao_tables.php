@@ -113,7 +113,7 @@ return new class extends Migration
                     FOR EACH ROW SIGNAL SQLSTATE '45000'
                     SET MESSAGE_TEXT = 'Livro-razao imutavel: DELETE nao permitido em movimentacoes';
                 ");
-            } catch (\Throwable) {
+            } catch (Throwable) {
                 // Em hosts MySQL compartilhados sem privilégio SUPER/TRIGGER, a imutabilidade segue garantida no Model.
             }
         }

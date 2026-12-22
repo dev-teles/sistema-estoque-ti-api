@@ -46,7 +46,7 @@ return new class extends Migration
             try {
                 DB::unprepared('DROP TRIGGER IF EXISTS movimentacoes_bloqueia_update');
                 DB::unprepared('DROP TRIGGER IF EXISTS rls_logs_acesso_no_update');
-            } catch (\Throwable) {
+            } catch (Throwable) {
             }
         }
 
@@ -70,7 +70,7 @@ return new class extends Migration
                         FOR EACH ROW SIGNAL SQLSTATE '45000'
                         SET MESSAGE_TEXT = 'RLS: logs_acesso e imutavel (UPDATE bloqueado)';
                     ");
-                } catch (\Throwable) {
+                } catch (Throwable) {
                 }
             }
         }

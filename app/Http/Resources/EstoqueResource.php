@@ -2,10 +2,11 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Estoque;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin \App\Models\Estoque — corresponde à interface `UnidadeEstoque` no frontend. */
+/** @mixin Estoque — corresponde à interface `UnidadeEstoque` no frontend. */
 class EstoqueResource extends JsonResource
 {
     public function toArray(Request $request): array

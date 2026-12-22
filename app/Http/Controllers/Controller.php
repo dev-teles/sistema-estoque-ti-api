@@ -10,6 +10,7 @@ abstract class Controller
 {
     /** Limites das colunas unsigned int e decimal(12,2). */
     protected const MAX_QUANTIDADE = 1000000;
+
     protected const MAX_VALOR = 9999999999.99;
 
     /** Regra `exists` com opção de restringir a itens ativos (sem soft-delete). */

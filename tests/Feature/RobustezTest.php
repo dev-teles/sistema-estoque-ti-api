@@ -113,7 +113,9 @@ class RobustezTest extends TestCase
 
         foreach (['catalogo', 'estoque', 'estoque?sort=saldo', 'estoque?sort=status', 'usuarios'] as $rota) {
             $sql = [];
-            DB::listen(function ($q) use (&$sql) { $sql[] = $q->sql; });
+            DB::listen(function ($q) use (&$sql) {
+                $sql[] = $q->sql;
+            });
             $ids = [];
             foreach (range(1, 7) as $pagina) {
                 $url = "/api/{$rota}".(str_contains($rota, '?') ? '&' : '?')."per_page=5&page={$pagina}";
