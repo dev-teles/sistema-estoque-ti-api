@@ -95,6 +95,7 @@ Route::middleware(['auth:jwt', 'throttle:api'])->group(function () {
     // 6. Balcão de TI e reservas
     Route::get('reservas', [ReservaController::class, 'index']);
     Route::post('reservas', [ReservaController::class, 'store']);
+    Route::put('reservas/{reserva}', [ReservaController::class, 'update']);
     Route::post('reservas/{reserva}/confirmar', [ReservaController::class, 'confirmar']);
     Route::post('reservas/{reserva}/cancelar', [ReservaController::class, 'cancelar']);
 

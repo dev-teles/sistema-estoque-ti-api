@@ -224,6 +224,7 @@ Exemplo:
 | --- | --- | --- | --- |
 | `GET` | `/reservas?status=&search=` | todos | Lista paginada. `status`: `reservado` (padrão), `entregue`, `cancelado` ou `todas` |
 | `POST` | `/reservas` | todos | `{ item_id, quantidade, solicitante, clinica_id, observacao }`. Observação opcional. Responde `201` |
+| `PUT` | `/reservas/{id}` | todos | Mesmos campos do `POST`. Só enquanto aguarda retirada (senão `422`). Trocar item ou quantidade lança reserva ou cancelamento de reserva no histórico |
 | `POST` | `/reservas/{id}/confirmar` | todos | `{ clinica_id }`, opcional. Entrega e dá baixa no saldo físico |
 | `POST` | `/reservas/{id}/cancelar` | todos | `{ justificativa }`, opcional. Libera a quantidade reservada |
 

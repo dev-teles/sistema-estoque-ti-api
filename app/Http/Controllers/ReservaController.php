@@ -39,6 +39,32 @@ class ReservaController extends Controller
 
     public function store(Request $request): ReservaResource
     {
+        $dados = $this->dadosDaReserva($request);
+
+        $reserva = $this->ledger->reservar(
+            Item::findOrFail($dados['item_id']), (int) $dados['quantidade'],
+            $dados['solicitante'], $dados['observacao'] ?? null, null, (int) $dados['clinica_id']
+        );
+
+        return new ReservaResource($reserva->load(['item', 'user', 'clinica']));
+    }
+
+    /** Só retiradas que ainda aguardam retirada; trocar item ou quantidade ajusta o saldo reservado. */
+    public function update(Request $request, Reserva $reserva): ReservaResource
+    {
+        $dados = $this->dadosDaReserva($request);
+
+        $reserva = $this->ledger->editarReserva(
+            $reserva, Item::findOrFail($dados['item_id']), (int) $dados['quantidade'],
+            $dados['solicitante'], $dados['observacao'] ?? null, (int) $dados['clinica_id']
+        );
+
+        return new ReservaResource($reserva->load(['item', 'user', 'clinica']));
+    }
+
+    /** Mesmas regras para criar e para editar uma retirada. */
+    private function dadosDaReserva(Request $request): array
+    {
         $dados = $request->validate([
             'item_id' => ['required', $this->existe('itens', true)],
             'quantidade' => ['required', 'integer', 'min:1', 'max:1000000'],
@@ -48,12 +74,7 @@ class ReservaController extends Controller
         ], self::MENSAGENS_CLINICA);
         $this->recusarSetorForaDaSede((int) $dados['clinica_id'], $dados['solicitante'], 'solicitante');
 
-        $reserva = $this->ledger->reservar(
-            Item::findOrFail($dados['item_id']), (int) $dados['quantidade'],
-            $dados['solicitante'], $dados['observacao'] ?? null, null, (int) $dados['clinica_id']
-        );
-
-        return new ReservaResource($reserva->load(['item', 'user', 'clinica']));
+        return $dados;
     }
 
     /** Sem `clinica_id`, usa a clínica da reserva; reservas do Auvo não têm e precisam informá-la. */
