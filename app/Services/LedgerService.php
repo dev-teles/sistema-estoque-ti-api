@@ -105,6 +105,57 @@ class LedgerService
         });
     }
 
+    /**
+     * Edita uma retirada que ainda aguarda retirada. Trocar o item ou a quantidade vira lançamento novo
+     * no histórico (reserva ou cancelamento de reserva); clínica, vínculo e forma de retirada mudam só na reserva.
+     */
+    public function editarReserva(Reserva $reserva, Item $item, int $quantidade, string $solicitante, ?string $observacao, int $clinicaId): Reserva
+    {
+        return DB::transaction(function () use ($reserva, $item, $quantidade, $solicitante, $observacao, $clinicaId) {
+            $reserva = Reserva::whereKey($reserva->id)->lockForUpdate()->firstOrFail();
+            if ($reserva->status !== Reserva::STATUS_RESERVADO) {
+                throw new RegraNegocioException('Só dá para editar retiradas que ainda aguardam retirada.');
+            }
+
+            $anterior = $reserva->quantidade;
+            if ((int) $reserva->item_id !== $item->id) {
+                $antigo = Item::withTrashed()->findOrFail($reserva->item_id);
+                $this->lancar($antigo, Movimentacao::TIPO_CANCELAMENTO_RESERVA, $anterior, 0, -$anterior, [
+                    'reserva_id' => $reserva->id,
+                    'justificativa' => "Retirada editada: item trocado por \"{$item->nome}\".",
+                ]);
+                $this->garantirSemAuditoria($item);
+                $this->lancar($item, Movimentacao::TIPO_RESERVA, $quantidade, 0, +$quantidade, [
+                    'reserva_id' => $reserva->id,
+                    'destino' => $solicitante,
+                ]);
+            } elseif ($quantidade > $anterior) {
+                $this->garantirSemAuditoria($item);
+                $mais = $quantidade - $anterior;
+                $this->lancar($item, Movimentacao::TIPO_RESERVA, $mais, 0, +$mais, [
+                    'reserva_id' => $reserva->id,
+                    'destino' => $solicitante,
+                ]);
+            } elseif ($quantidade < $anterior) {
+                $menos = $anterior - $quantidade;
+                $this->lancar($item, Movimentacao::TIPO_CANCELAMENTO_RESERVA, $menos, 0, -$menos, [
+                    'reserva_id' => $reserva->id,
+                    'justificativa' => "Retirada editada: quantidade de {$anterior} para {$quantidade}.",
+                ]);
+            }
+
+            $reserva->forceFill([
+                'item_id' => $item->id,
+                'quantidade' => $quantidade,
+                'solicitante' => $solicitante,
+                'observacao' => $observacao,
+                'clinica_id' => $clinicaId,
+            ])->save();
+
+            return $reserva;
+        });
+    }
+
     public function cancelarReserva(Reserva $reserva, ?string $justificativa = null): Reserva
     {
         return DB::transaction(function () use ($reserva, $justificativa) {
