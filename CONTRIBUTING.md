@@ -81,7 +81,8 @@ fix(estoque): impedir saída duplicada em clique duplo
 - **Saldo só muda pelo `LedgerService`.** Nunca altere a tabela `estoques` em outro lugar.
 - **`movimentacoes` só recebe inserções.** Não crie rota para editar nem apagar. O mesmo vale para `logs_acesso`.
 - **Regra de negócio violada** lança `RegraNegocioException`, com mensagem que o usuário entenda.
-- **Rota restrita** usa o middleware `role:`. Crie um teste de acesso negado para ela.
+- **Rota restrita** usa o middleware `role:`. Inclua a rota nas listas do `PerfisTest`, que falha se alguma ficar de fora.
+- **Campo novo na validação:** dê a ele um nome legível em `lang/pt_BR/validation.php`, na lista `attributes`.
 - **Validação com limites.** Informe tamanho máximo de texto e valor máximo de número, para o erro não estourar no banco.
 - **Listas paginadas** usam `perPage()` e terminam a ordenação por `id`, para não repetir nem pular registros.
 - **Datas** são gravadas em UTC. Filtros por dia ou mês usam `config('estoque.fuso_horario')`.
@@ -102,10 +103,11 @@ fix(estoque): impedir saída duplicada em clique duplo
 Na API:
 
 ```bash
+./vendor/bin/pint
 php artisan test --testsuite=Feature
 ```
 
-Formate os arquivos que você alterou com `./vendor/bin/pint caminho/do/arquivo.php`. Boa parte do código antigo ainda não passou pelo Pint: se rodar em tudo, faça isso em um commit `style` separado.
+O Pint formata o código. No Windows, use `php vendor/bin/pint`.
 
 Na interface:
 

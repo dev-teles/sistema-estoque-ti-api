@@ -21,10 +21,10 @@ Se a requisição tiver os dois, vale o cookie.
 
 | Status | Quando | Corpo |
 | --- | --- | --- |
-| `401` | Sem login, token vencido ou sessão encerrada | `{ "message": "Unauthenticated." }` |
+| `401` | Sem login, token vencido ou sessão encerrada | `{ "message": "Sessão encerrada ou inexistente. Entre novamente." }` |
 | `403` | Perfil sem permissão, robô bloqueado ou acesso sem HTTPS em produção | `{ "message": "..." }` |
-| `404` | Registro ou rota não existe | `{ "message": "Registo não encontrado." }` |
-| `405` | Método não aceito pela rota | `{ "message": "..." }` |
+| `404` | Registro ou rota não existe | `{ "message": "Registro não encontrado." }` ou `{ "message": "Rota não encontrada." }` |
+| `405` | Método não aceito pela rota | `{ "message": "Método não permitido nesta rota." }` |
 | `409` | Equipamento da planilha cadastrado por outra pessoa durante a importação | `{ "message": "..." }` |
 | `422` | Validação | `{ "message": "...", "errors": { "campo": ["..."] } }` |
 | `422` | Regra de negócio, como saldo insuficiente | `{ "message": "...", "detalhes": { ... } }`. `detalhes` é opcional |
@@ -32,7 +32,7 @@ Se a requisição tiver os dois, vale o cookie.
 | `429` | Limite de requisições | `{ "message": "Muitas requisições. Aguarde alguns instantes antes de tentar novamente." }` |
 | `503` | Auvo não configurado em produção | `{ "message": "..." }` |
 
-Parte das mensagens padrão de validação ainda sai em inglês.
+As mensagens saem em português. Com mais de um campo inválido, `message` traz o primeiro erro e a quantidade dos demais: `O campo nome é obrigatório. (e mais 2 erros)`.
 
 ## Limites
 
@@ -90,7 +90,7 @@ E-mail ou senha errados e conta inativa devolvem `422` em `errors.email`.
 | `PUT` | `/usuarios/{id}` | admin | `name`, `email`, `password`, `role` e `ativo`, todos opcionais |
 | `GET` | `/logs-acesso?evento=` | admin | Lista paginada. `evento`: `login`, `login_falhou`, `logout` ou `acesso_negado` |
 
-Desativar uma conta ou trocar a senha dela encerra as sessões. Ninguém desativa nem rebaixa a própria conta (`422`).
+Desativar uma conta ou trocar a senha dela encerra as sessões. Ao trocar a própria senha, a resposta grava um novo cookie, e só a sessão atual continua. Ninguém desativa nem rebaixa a própria conta (`422`).
 
 ## Início
 

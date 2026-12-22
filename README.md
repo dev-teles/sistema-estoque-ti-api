@@ -82,6 +82,7 @@ A lista completa está no [.env.example](.env.example). As próprias do sistema:
 | --- | --- |
 | `APP_KEY` | Assina os tokens de login e criptografa dados no banco. **Guarde uma cópia: sem ela, os dados criptografados não podem ser lidos** |
 | `FRONTEND_URL` | Endereços da interface aceitos pela API, separados por vírgula |
+| `CORS_ALLOWED_PATTERN` | Opcional. Expressão regular para aceitar outros endereços da interface |
 | `TRUSTED_PROXIES` | Proxies que podem informar o IP do cliente. Vazio significa nenhum |
 | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Primeiro administrador |
 | `AUVO_API_KEY`, `AUVO_API_TOKEN` | Consulta de chamados e tarefas no Auvo. Sem elas, o ambiente local devolve dados fictícios e a produção responde `503` |
@@ -179,6 +180,8 @@ app/Http/Middleware/    perfis, limpeza das entradas e proteção contra robôs
 app/Services/           regras: saldos, login, Auvo, planilhas e importação
 app/Models/             tabelas e restrições de acesso por perfil
 app/Enums/Role.php      perfis
+config/                 configurações próprias; o resto usa o padrão do Laravel
+lang/pt_BR/             mensagens de validação em português
 database/migrations/    estrutura do banco
 database/seeders/       dados fictícios
 routes/api.php          todas as rotas
