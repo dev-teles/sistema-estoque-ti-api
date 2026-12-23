@@ -158,13 +158,35 @@ Os scripts ficam guardados em [scripts/windows](scripts/windows) e rodam a parti
 | --- | --- |
 | `iniciar-sistema.bat` | Sobe o MariaDB (3306), a interface compilada (5173) e a API (8000) em segundo plano. Compila a interface se a pasta `dist` ainda não existir |
 | `parar-sistema.bat` | Encerra os três serviços |
-| `atualizar-sistema.bat` | Para os serviços, baixa a `main` dos dois repositórios, instala dependências, roda as migrations, guarda a configuração da API em cache, compila a interface e inicia de novo |
+| `atualizar-sistema.bat` | Faz uma cópia de segurança do banco, para os serviços, baixa a `main` dos dois repositórios, instala dependências, roda as migrations, guarda a configuração da API em cache, compila a interface e inicia de novo. Se a cópia falhar, não atualiza nada |
+| `backup-banco.bat` | Copia o banco inteiro para `C:\sistema-estoque-ti\backups` (veja abaixo) |
+| `agendar-backup.bat` | Agenda o `backup-banco.bat` para todo dia às 22h no Agendador de Tarefas do Windows. Rode uma vez |
 
 Como a configuração da API fica em cache, uma mudança no `.env` só vale depois de rodar o `atualizar-sistema.bat` de novo, ou `php artisan optimize`.
 
 Os scripts esperam PHP, Node.js, MariaDB e Git em `%LOCALAPPDATA%\Programs`, e o banco em `C:\sistema-estoque-ti\mariadb-data`. O endereço da rede (`192.168.100.11`) está escrito no `iniciar-sistema.bat` e no `vite.config.ts` da interface: se o IP do servidor mudar, altere os dois.
 
-Faça backup do banco antes de atualizar. O script guarda as alterações locais e tenta reaplicá-las: se houver conflito, ele para e é preciso resolver à mão.
+O `atualizar-sistema.bat` guarda as alterações locais e tenta reaplicá-las: se houver conflito, ele para e é preciso resolver à mão.
+
+### Cópia de segurança do banco
+
+O `backup-banco.bat` gera um `.zip` com o banco inteiro (estrutura, dados e as travas do livro-razão), lendo a conexão do `.env` da API. Ele confere se a cópia saiu completa, guarda os últimos 30 dias e anota cada execução em `C:\sistema-estoque-ti\logs\backup.log`. Se o banco estiver parado, sobe só durante a cópia.
+
+- **Copiar para outra máquina:** preencha `COPIA_EXTRA` no começo do script com uma pasta de rede, por exemplo `\\outro-pc\backups-estoque`. Uma cópia que fica só no servidor some junto com o disco dele.
+- **Mudar quantos dias guardar ou o horário:** `DIAS_GUARDAR` no `backup-banco.bat`, `HORARIO` no `agendar-backup.bat` (rode-o de novo depois).
+- **A tarefa agendada** usa o script de dentro do repositório, então cada atualização já traz a versão nova. Ela roda com o usuário que a criou, e só se ele estiver conectado no horário.
+
+Para restaurar uma cópia, rode o `parar-sistema.bat` e, num Prompt de Comando, suba só o MariaDB e carregue a cópia. Depois rode o `parar-sistema.bat` e o `iniciar-sistema.bat`:
+
+```bat
+cd %LOCALAPPDATA%\Programs\mariadb\bin
+start "" mariadbd.exe --defaults-file=C:\sistema-estoque-ti\mariadb-data\my.ini --bind-address=127.0.0.1 --port=3306
+tar -xf C:\sistema-estoque-ti\backups\estoque-estoque_ti-AAAA-MM-DD_HHMM.zip -C %TEMP%
+mariadb -u root -e "DROP DATABASE estoque_ti; CREATE DATABASE estoque_ti CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+mariadb -u root estoque_ti < %TEMP%\estoque-estoque_ti-AAAA-MM-DD_HHMM.sql
+```
+
+Restaurar apaga o que foi lançado depois da cópia: faça antes uma cópia do estado atual com o `backup-banco.bat`.
 
 ### Nuvem
 

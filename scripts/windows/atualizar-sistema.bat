@@ -15,8 +15,19 @@ echo   ATUALIZANDO SISTEMA DE ESTOQUE TI VIA GITHUB
 echo ============================================================
 echo.
 
-:: 1. Parar servicos ativos antes de atualizar
-echo [1/4] Parando servicos em execucao...
+:: 1. Copia de seguranca do banco antes de mexer em qualquer coisa
+echo [1/5] Copia de seguranca do banco...
+call "%BASE_DIR%\sistema-estoque-ti-api\scripts\windows\backup-banco.bat" /sem-pausa
+if errorlevel 1 (
+    echo [ERRO] A copia de seguranca falhou: nada foi atualizado. Veja %BASE_DIR%\logs\backup.log
+    pause
+    exit /b 1
+)
+title Atualizar - Sistema Estoque TI
+
+:: 2. Parar servicos ativos antes de atualizar
+echo.
+echo [2/5] Parando servicos em execucao...
 if exist "%MARIADB_BIN%\mariadb-admin.exe" (
     "%MARIADB_BIN%\mariadb-admin.exe" -h 127.0.0.1 -P 3306 -u root shutdown >nul 2>&1
 )
@@ -27,9 +38,9 @@ for %%P in (8000 5173 3306) do (
 )
 ping 127.0.0.1 -n 2 >nul
 
-:: 2. Atualizar API (Backend Laravel)
+:: 3. Atualizar API (Backend Laravel)
 echo.
-echo [2/4] Atualizando Backend (sistema-estoque-ti-api)...
+echo [3/5] Atualizando Backend (sistema-estoque-ti-api)...
 cd /d "%BASE_DIR%\sistema-estoque-ti-api"
 
 set "API_STASH=0"
@@ -83,9 +94,9 @@ for /L %%i in (1,1,20) do (
 :: Mudou o .env? Rode este script de novo, ou "php artisan optimize", para valer.
 "%PHP_DIR%\php.exe" artisan optimize
 
-:: 3. Atualizar Web (Frontend React/Vite)
+:: 4. Atualizar Web (Frontend React/Vite)
 echo.
-echo [3/4] Atualizando Frontend (sistema-estoque-ti-web)...
+echo [4/5] Atualizando Frontend (sistema-estoque-ti-web)...
 cd /d "%BASE_DIR%\sistema-estoque-ti-web"
 
 set "WEB_STASH=0"
@@ -129,9 +140,9 @@ if errorlevel 1 (
     exit /b 1
 )
 
-:: 4. Reiniciar o sistema em segundo plano
+:: 5. Reiniciar o sistema em segundo plano
 echo.
-echo [4/4] Iniciando sistema atualizado em segundo plano...
+echo [5/5] Iniciando sistema atualizado em segundo plano...
 call "%BASE_DIR%\iniciar-sistema.bat"
 
 echo.
