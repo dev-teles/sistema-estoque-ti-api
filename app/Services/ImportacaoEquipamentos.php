@@ -3,12 +3,13 @@
 namespace App\Services;
 
 use App\Exceptions\RegraNegocioException;
+use App\Models\Clinica;
 use App\Models\Equipamento;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/** Importa equipamentos de uma planilha com as colunas Setor, Patrimônio e Equipamento. */
+/** Importa equipamentos de uma planilha com as colunas Setor, Patrimônio e Equipamento. Tudo entra na Sede. */
 class ImportacaoEquipamentos
 {
     private const COLUNAS = ['setor', 'patrimonio', 'equipamento'];
@@ -93,8 +94,10 @@ class ImportacaoEquipamentos
     {
         $analise = $this->analisar($caminho);
         $agora = now();
+        $sede = Clinica::where('sede', true)->value('id');
 
         $registros = array_map(fn (array $l) => [
+            'clinica_id' => $sede,
             'patrimonio' => $l['patrimonio'],
             'modelo' => $l['modelo'],
             'tipo' => $l['tipo'],
@@ -205,7 +208,8 @@ class ImportacaoEquipamentos
     private function separarSetorEPessoa(array $linhas): array
     {
         $conhecidos = [];
-        foreach ([...Equipamento::distinct()->orderBy('setor')->pluck('setor'), ...self::SETORES_PADRAO] as $setor) {
+        $cadastrados = Equipamento::whereNotNull('setor')->distinct()->orderBy('setor')->pluck('setor');
+        foreach ([...$cadastrados, ...self::SETORES_PADRAO] as $setor) {
             $conhecidos[$this->chave($setor)] ??= $setor;
         }
 

@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Clinica;
 use App\Models\Equipamento;
 use App\Services\ImportacaoEquipamentos;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class EquipamentoController extends Controller
 {
@@ -16,11 +18,13 @@ class EquipamentoController extends Controller
             'tipo' => ['nullable', Rule::in(Equipamento::TIPOS)],
             'status' => ['nullable', Rule::in(Equipamento::STATUSES)],
             'setor' => ['nullable', 'string'],
+            'clinica_id' => ['nullable', 'integer'],
             'search' => ['nullable', 'string'],
             'sem_responsavel' => ['nullable', 'boolean'],
         ]);
 
-        $query = Equipamento::with(['item:id,nome', 'user:id,name'])
+        $query = Equipamento::with(['item:id,nome', 'clinica:id,nome,sede', 'user:id,name'])
+            ->orderBy('clinica_id')
             ->orderBy('setor')
             ->orderBy('tipo')
             ->orderBy('modelo')
@@ -35,7 +39,11 @@ class EquipamentoController extends Controller
         if ($setor = $request->query('setor')) {
             $query->where('setor', $setor);
         }
-        // Impressora sem pessoa é de uso do setor; notebook em uso, ou algo sem setor, precisa de um responsável.
+        if ($clinicaId = $request->query('clinica_id')) {
+            $query->where('clinica_id', $clinicaId);
+        }
+        // Impressora sem pessoa é de uso do setor; notebook em uso, ou algo sem setor, precisa de um responsável
+        // (numa clínica, a supervisora).
         if ($request->boolean('sem_responsavel')) {
             $query->whereNull('pessoa')->where('status', 'em_uso')
                 ->where(fn ($q) => $q->where('tipo', 'notebook')->orWhere('setor', Equipamento::SEM_SETOR));
@@ -47,13 +55,15 @@ class EquipamentoController extends Controller
                     ->orWhere('modelo', 'like', $like)
                     ->orWhere('setor', 'like', $like)
                     ->orWhere('pessoa', 'like', $like)
-                    ->orWhere('patrimonio', 'like', $like);
+                    ->orWhere('patrimonio', 'like', $like)
+                    ->orWhereHas('clinica', fn ($c) => $c->where('nome', 'like', $like));
             });
         }
 
         $paginated = $query->paginate($this->perPage($request, 50));
 
         $setores = Equipamento::query()
+            ->whereNotNull('setor')
             ->select('setor')
             ->distinct()
             ->orderBy('setor')
@@ -76,19 +86,19 @@ class EquipamentoController extends Controller
         $dados = $this->validar($request);
         $dados['user_id'] = $request->user()?->id;
 
-        $equipamento = Equipamento::create($dados)->load(['item:id,nome', 'user:id,name']);
+        $equipamento = Equipamento::create($dados)->load(['item:id,nome', 'clinica:id,nome,sede', 'user:id,name']);
 
         return response()->json(['data' => $equipamento], 201);
     }
 
     public function update(Request $request, Equipamento $equipamento): JsonResponse
     {
-        $dados = $this->validar($request, $equipamento->id);
+        $dados = $this->validar($request, $equipamento);
         $dados['user_id'] = $request->user()?->id;
 
         $equipamento->update($dados);
 
-        return response()->json(['data' => $equipamento->fresh(['item:id,nome', 'user:id,name'])]);
+        return response()->json(['data' => $equipamento->fresh(['item:id,nome', 'clinica:id,nome,sede', 'user:id,name'])]);
     }
 
     public function destroy(Equipamento $equipamento): JsonResponse
@@ -120,9 +130,12 @@ class EquipamentoController extends Controller
         return $request->file('arquivo')->getRealPath();
     }
 
-    private function validar(Request $request, ?int $ignoreId = null): array
+    private function validar(Request $request, ?Equipamento $atual = null): array
     {
-        return $request->validate([
+        // Equipamento que já está numa clínica desativada continua editável sem mudar de local.
+        $continuaNoLocal = $atual && (int) $request->input('clinica_id') === (int) $atual->clinica_id;
+
+        $dados = $request->validate([
             'tipo' => ['required', Rule::in(Equipamento::TIPOS)],
             'item_id' => ['nullable', $this->existe('itens')],
             'modelo' => ['required', 'string', 'max:150'],
@@ -130,10 +143,11 @@ class EquipamentoController extends Controller
                 'required',
                 'string',
                 'regex:/^\d{4}$/',
-                Rule::unique('equipamentos', 'patrimonio')->ignore($ignoreId),
+                Rule::unique('equipamentos', 'patrimonio')->ignore($atual?->id),
             ],
             'numero_serie' => ['nullable', 'string', 'max:100'],
-            'setor' => ['required', 'string', 'max:100'],
+            'clinica_id' => ['required', 'integer', $continuaNoLocal ? $this->existe('clinicas') : $this->clinicaAtiva()],
+            'setor' => ['nullable', 'string', 'max:100'],
             'pessoa' => ['nullable', 'string', 'max:150'],
             'status' => ['required', Rule::in(Equipamento::STATUSES)],
             'observacao' => ['nullable', 'string', 'max:500'],
@@ -141,6 +155,18 @@ class EquipamentoController extends Controller
             'patrimonio.required' => 'O número de patrimônio é obrigatório.',
             'patrimonio.regex' => 'O número de patrimônio deve ter exatamente 4 dígitos (ex: 2136).',
             'patrimonio.unique' => 'Já existe um equipamento cadastrado com este número de patrimônio.',
+            'clinica_id.required' => 'Escolha o local do equipamento: a Sede ou uma clínica.',
         ]);
+
+        // Setor do prédio só existe na Sede; numa clínica, `pessoa` é a supervisora.
+        $naSede = (bool) Clinica::whereKey($dados['clinica_id'])->value('sede');
+        if ($naSede && blank($dados['setor'] ?? null)) {
+            throw ValidationException::withMessages(['setor' => 'Informe o setor do prédio.']);
+        }
+        if (! $naSede && filled($dados['setor'] ?? null)) {
+            throw ValidationException::withMessages(['setor' => 'Setor do prédio só vale para a Sede.']);
+        }
+
+        return ['setor' => $naSede ? $dados['setor'] : null] + $dados;
     }
 }
