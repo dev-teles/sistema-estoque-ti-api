@@ -169,7 +169,8 @@ class EstoqueTest extends TestCase
             ->assertCreated()->json('data.id');
 
         $this->postJson('/api/estoque/saida', ['item_id' => $this->item->id, 'quantidade' => 1, 'motivo' => 'consumo', 'clinica_id' => $this->sedeId()])
-            ->assertStatus(423);
+            ->assertStatus(423)
+            ->assertJsonPath('message', 'Esta categoria está em auditoria: saídas, retiradas e estornos ficam bloqueados até a auditoria ser finalizada.');
 
         // Contagem cega: o detalhe não expõe o saldo do sistema.
         $this->actingAs($operador, 'jwt');

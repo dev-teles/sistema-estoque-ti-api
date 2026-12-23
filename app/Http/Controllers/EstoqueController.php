@@ -18,7 +18,7 @@ class EstoqueController extends Controller
 {
     public function __construct(private LedgerService $ledger) {}
 
-    /** Inventário atual paginado: ?search=&categoria_id=&status=regular|alerta|critico&sort=nome|saldo|status */
+    /** Saldos atuais, paginados: ?search=&categoria_id=&status=regular|alerta|critico&sort=nome|saldo|status */
     public function index(Request $request): AnonymousResourceCollection
     {
         $request->validate([

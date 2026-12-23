@@ -104,7 +104,7 @@ Nunca envie o `.env` para o GitHub.
 | Equipamentos | Notebooks, impressoras e outros, por patrimônio, setor e pessoa, com importação e exportação de planilha |
 | Retiradas | Reserva de itens, entrega e cancelamento, com busca de chamado no Auvo |
 | Histórico | Movimentações, estorno, lista de compras e fechamento mensal em planilha |
-| Inventário | Contagem cega do estoque de uma categoria, comparação com o sistema e ajuste dos saldos |
+| Auditoria | Contagem cega do estoque de uma categoria, comparação com o sistema e ajuste dos saldos |
 | Equipe de TI | Contas, perfis e registro de acessos. Só para administradores |
 
 ### Perfis
@@ -117,7 +117,7 @@ Dois perfis: **Operador de TI** (guardado como `gestor`, o antigo Gestor de TI) 
 | Cadastrar, editar, excluir e importar equipamentos | sim | sim |
 | Cadastrar, editar e inativar itens; categorias e clínicas | sim | sim |
 | Estornar e gerar relatórios | sim | sim |
-| Iniciar, contar, conferir e finalizar inventários | sim | sim |
+| Iniciar, contar, conferir e finalizar auditorias | sim | sim |
 | Gerenciar contas e ver o registro de acessos | não | sim |
 
 ## Regras principais

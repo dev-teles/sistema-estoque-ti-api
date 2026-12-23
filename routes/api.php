@@ -88,7 +88,7 @@ Route::middleware(['auth:jwt', 'throttle:api'])->group(function () {
     Route::post('equipamentos/importar/previa', [EquipamentoController::class, 'previa']);
     Route::post('equipamentos/importar', [EquipamentoController::class, 'importar']);
 
-    // 7. Auditoria e inventário cíclico
+    // 7. Auditoria de estoque
     Route::get('auditorias', [AuditoriaController::class, 'index']);
     Route::get('auditorias/{auditoria}', [AuditoriaController::class, 'show']);
     Route::post('auditorias/{auditoria}/contagem', [AuditoriaController::class, 'contagem']);

@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
- * Inventário cíclico de TI: iniciar (bloqueia saídas da categoria) → contagem cega → reconciliação → finalizar.
+ * Auditoria de estoque por categoria: iniciar (bloqueia saídas da categoria) → contagem cega → reconciliação → finalizar.
  */
 class AuditoriaController extends Controller
 {

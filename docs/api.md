@@ -314,9 +314,9 @@ O webhook exige o cabeçalho `X-Auvo-Token` igual a `AUVO_WEBHOOK_SECRET`, ou um
 
 `taskID` e `item_id` são obrigatórios. Responde `201` com `reserva_id`. Se a mesma tarefa chegar de novo para o mesmo item, responde `200` com a reserva já criada.
 
-## Inventário
+## Auditorias
 
-Tela Inventário. A contagem é cega: quem conta não vê o saldo do sistema até a auditoria ser finalizada.
+Tela Auditoria. A contagem é cega: quem conta não vê o saldo do sistema até a auditoria ser finalizada.
 
 | Método | Rota | Perfil | Descrição |
 | --- | --- | --- | --- |

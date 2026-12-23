@@ -1,5 +1,7 @@
 # Inventário, proteção contra tela branca e testes automáticos
 
+> Depois de pronto, a aba e os textos passaram a se chamar **Auditoria**, a pedido. A contagem digitada e não salva fica guardada na aba do navegador até ser salva, para não se perder ao trocar de aba.
+
 Pedido: depois de juntar as branches e criar a cópia de segurança, "aproveitar apenas as rotas de inventário para auditoria", excluir fornecedores e notas fiscais, proteger contra tela branca e rodar testes automáticos.
 
 ## Inventário

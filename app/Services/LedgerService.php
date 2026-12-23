@@ -206,7 +206,7 @@ class LedgerService
         });
     }
 
-    /** Ajuste gerado pela reconciliação do inventário cíclico (ignora o bloqueio da própria auditoria). */
+    /** Ajuste gerado ao finalizar a auditoria de estoque (ignora o bloqueio da própria auditoria). */
     public function ajusteAuditoria(Item $item, int $delta, Auditoria $auditoria): Movimentacao
     {
         return DB::transaction(fn () => $this->lancar(
@@ -265,7 +265,7 @@ class LedgerService
 
         if ($emCurso) {
             throw new RegraNegocioException(
-                'Categoria em auditoria (inventário cíclico). Saídas e reservas estão temporariamente bloqueadas.',
+                'Esta categoria está em auditoria: saídas, retiradas e estornos ficam bloqueados até a auditoria ser finalizada.',
                 423
             );
         }
