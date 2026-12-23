@@ -89,6 +89,12 @@ for /L %%i in (1,1,20) do (
 )
 :db_pronto
 "%PHP_DIR%\php.exe" artisan migrate --force
+if errorlevel 1 (
+    echo [ERRO] Falha ao atualizar o banco ^(migrations^): o sistema nao foi reiniciado.
+    echo        Veja a mensagem acima. A copia feita no passo 1 esta em %BASE_DIR%\backups
+    pause
+    exit /b 1
+)
 "%PHP_DIR%\php.exe" artisan optimize:clear
 :: Guarda config, rotas, eventos e views em cache: a API responde mais rapido.
 :: Mudou o .env? Rode este script de novo, ou "php artisan optimize", para valer.

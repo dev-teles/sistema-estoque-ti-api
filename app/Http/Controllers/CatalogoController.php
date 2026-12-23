@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\RegraNegocioException;
 use App\Http\Resources\ItemResource;
+use App\Models\Auditoria;
 use App\Models\Item;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -40,6 +41,8 @@ class CatalogoController extends Controller
     public function store(Request $request): ItemResource
     {
         $dados = $this->validar($request);
+        // Item novo numa categoria em auditoria entraria na contagem já começada.
+        $this->recusarSeEmAuditoria((int) $dados['categoria_id']);
 
         $item = Item::create($dados)->refresh();
 
@@ -48,7 +51,13 @@ class CatalogoController extends Controller
 
     public function update(Request $request, Item $item): ItemResource
     {
-        $item->update($this->validar($request, parcial: true));
+        $dados = $this->validar($request, parcial: true);
+        // Sair da categoria auditada liberaria as saídas do item; entrar nela mudaria a contagem já começada.
+        if (isset($dados['categoria_id']) && (int) $dados['categoria_id'] !== (int) $item->categoria_id) {
+            $this->recusarSeEmAuditoria($item->categoria_id, (int) $dados['categoria_id']);
+        }
+
+        $item->update($dados);
 
         return new ItemResource($item->load(['categoria:id,nome', 'estoque']));
     }
@@ -59,6 +68,8 @@ class CatalogoController extends Controller
         if (($item->loadMissing('estoque')->estoque?->saldo_reservado ?? 0) > 0) {
             throw new RegraNegocioException('Não é possível inativar um item com reservas pendentes.');
         }
+        // Inativado, o item sumiria da contagem e da conferência, mas o ajuste dele sairia ao finalizar.
+        $this->recusarSeEmAuditoria($item->categoria_id);
 
         $item->delete();
 
@@ -68,9 +79,20 @@ class CatalogoController extends Controller
     public function restore(int $id): ItemResource
     {
         $item = Item::onlyTrashed()->findOrFail($id);
+        $this->recusarSeEmAuditoria($item->categoria_id);
         $item->restore();
 
         return new ItemResource($item->load(['categoria:id,nome', 'estoque']));
+    }
+
+    private function recusarSeEmAuditoria(int ...$categoriaIds): void
+    {
+        if (Auditoria::abertaEm(...$categoriaIds)) {
+            throw new RegraNegocioException(
+                'Categoria em auditoria: nenhum item pode entrar, sair ou ser inativado nela até a auditoria ser finalizada.',
+                423
+            );
+        }
     }
 
     private function validar(Request $request, bool $parcial = false): array

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\JwtService;
 use App\Services\LedgerService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -189,6 +190,22 @@ class RobustezTest extends TestCase
         $this->getJson('/api/auvo/tarefas/6')->assertOk()->assertJsonPath('data.solicitante', 'Ana (Tarefa Auvo #6)');
     }
 
+    public function test_auvo_fora_do_ar_nao_responde_como_erro_de_validacao(): void
+    {
+        $this->auvoConfigurado();
+        Http::fake(fn () => throw new ConnectionException('sem rota'));
+        $this->getJson('/api/auvo/tarefas/5')->assertStatus(503)
+            ->assertJsonPath('message', 'Serviço de integração externa indisponível no momento.');
+    }
+
+    public function test_auvo_que_recusa_as_credenciais_responde_502(): void
+    {
+        $this->auvoConfigurado();
+        Http::fake(['*/login/*' => Http::response([], 401)]);
+        $this->getJson('/api/auvo/tarefas/5')->assertStatus(502)
+            ->assertJsonPath('message', 'Falha ao autenticar no serviço externo.');
+    }
+
     public function test_auvo_renova_o_token_recusado(): void
     {
         $this->auvoConfigurado();
@@ -236,6 +253,14 @@ class RobustezTest extends TestCase
             ->assertCreated()->assertJsonPath('data.role_label', 'Operador de TI');
     }
 
+    public function test_erro_de_senha_aparece_na_resposta_de_validacao(): void
+    {
+        $this->actingAs(User::factory()->admin()->create(), 'jwt');
+
+        $this->postJson('/api/usuarios', ['name' => 'Novo Técnico', 'email' => 'novo.tecnico@estoque.local', 'password' => 'curta', 'role' => 'gestor'])
+            ->assertStatus(422)->assertJsonValidationErrors('password');
+    }
+
     public function test_admin_que_troca_a_propria_senha_na_equipe_encerra_as_outras_sessoes(): void
     {
         $admin = User::factory()->admin()->create(['password' => 'password']);
@@ -271,7 +296,7 @@ class RobustezTest extends TestCase
             ->assertJsonPath('message', 'O campo nome é obrigatório. (e mais 2 erros)')
             ->assertJsonPath('errors.quantidade_minima.0', 'O campo quantidade mínima é obrigatório.');
         $this->postJson('/api/estoque/saida', ['item_id' => $this->item()->id, 'quantidade' => 1, 'motivo' => 'dano', 'clinica_id' => null])
-            ->assertJsonPath('errors.justificativa.0', 'O campo justificativa é obrigatório quando motivo for dano.');
+            ->assertJsonPath('errors.justificativa.0', 'Informe o que aconteceu com o item na baixa por dano.');
         $this->getJson('/api/catalogo/999')->assertNotFound()->assertJsonPath('message', 'Registro não encontrado.');
         $this->getJson('/api/nao-existe')->assertNotFound()->assertJsonPath('message', 'Rota não encontrada.');
         $this->getJson('/api/categorias/1')->assertStatus(405)->assertJsonPath('message', 'Método não permitido nesta rota.');

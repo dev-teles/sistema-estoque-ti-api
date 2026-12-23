@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Auditoria;
 use App\Models\Categoria;
 use App\Models\Clinica;
 use App\Models\Item;
@@ -230,6 +231,89 @@ class EstoqueTest extends TestCase
         $this->assertSame(15, $this->item->estoque()->first()->saldo_fisico);
     }
 
+    public function test_categoria_aceita_uma_auditoria_aberta_por_vez(): void
+    {
+        $this->actingAs($this->gestor(), 'jwt');
+        $outra = Categoria::create(['nome' => 'Cabos']);
+
+        $this->postJson('/api/auditorias/iniciar', ['categoria_id' => $this->categoria->id])->assertCreated();
+        $this->postJson('/api/auditorias/iniciar', ['categoria_id' => $this->categoria->id])
+            ->assertStatus(422)->assertJsonPath('message', 'Já existe uma auditoria em andamento para esta categoria.');
+        $this->postJson('/api/auditorias/iniciar', ['categoria_id' => $outra->id])->assertCreated();
+
+        $this->assertSame(1, Auditoria::where('categoria_id', $this->categoria->id)->count());
+    }
+
+    public function test_resultado_da_auditoria_finalizada_nao_muda_com_o_catalogo(): void
+    {
+        $this->actingAs($this->gestor(), 'jwt');
+        $this->postJson('/api/estoque/entrada', ['item_id' => $this->item->id, 'quantidade' => 10]);
+        $inativoAntes = Item::create(['categoria_id' => $this->categoria->id, 'nome' => 'Mouse antigo', 'quantidade_minima' => 1]);
+        $inativoAntes->delete();
+        $naoContado = Item::create(['categoria_id' => $this->categoria->id, 'nome' => 'Mousepad', 'quantidade_minima' => 1]);
+        $auditoria = $this->postJson('/api/auditorias/iniciar', ['categoria_id' => $this->categoria->id])->json('data.id');
+        $this->contar($auditoria, 9);
+        $this->postJson("/api/auditorias/{$auditoria}/finalizar")->assertOk();
+
+        // Depois de finalizada: item novo na categoria e o item contado mudando de categoria.
+        $this->travel(1)->minutes();
+        Item::create(['categoria_id' => $this->categoria->id, 'nome' => 'Mouse novo', 'quantidade_minima' => 1]);
+        $outra = Categoria::create(['nome' => 'Cabos']);
+        $this->putJson("/api/catalogo/{$this->item->id}", ['categoria_id' => $outra->id])->assertOk();
+
+        $itens = $this->getJson("/api/auditorias/{$auditoria}")->assertOk()->json('data.itens');
+
+        $this->assertSame([$this->item->id, $naoContado->id], array_column($itens, 'item_id'));
+        $this->assertSame([9, null], array_column($itens, 'quantidade_contada'));
+        $this->assertSame(-1, $itens[0]['diferenca']);
+    }
+
+    public function test_categoria_em_auditoria_nao_ganha_item_novo_nem_restaurado(): void
+    {
+        $this->actingAs($this->gestor(), 'jwt');
+        $antigo = Item::create(['categoria_id' => $this->categoria->id, 'nome' => 'Mouse antigo', 'quantidade_minima' => 1]);
+        $antigo->delete();
+        $auditoria = $this->postJson('/api/auditorias/iniciar', ['categoria_id' => $this->categoria->id])->json('data.id');
+        $novo = ['categoria_id' => $this->categoria->id, 'nome' => 'Mouse vertical', 'quantidade_minima' => 1];
+
+        // Entrar na categoria mudaria a contagem já começada.
+        $this->postJson('/api/catalogo', $novo)->assertStatus(423);
+        $this->postJson("/api/catalogo/{$antigo->id}/restaurar")->assertStatus(423);
+        $this->assertNotNull($antigo->fresh()->deleted_at);
+
+        $this->postJson("/api/auditorias/{$auditoria}/finalizar")->assertOk();
+        $this->postJson('/api/catalogo', $novo)->assertCreated();
+        $this->postJson("/api/catalogo/{$antigo->id}/restaurar")->assertOk();
+    }
+
+    public function test_item_em_auditoria_nao_muda_de_categoria_nem_e_inativado(): void
+    {
+        $this->actingAs($this->gestor(), 'jwt');
+        $this->postJson('/api/estoque/entrada', ['item_id' => $this->item->id, 'quantidade' => 10]);
+        $outra = Categoria::create(['nome' => 'Cabos']);
+        $teclado = Item::create(['categoria_id' => $outra->id, 'nome' => 'Teclado', 'quantidade_minima' => 1]);
+        $auditoria = $this->postJson('/api/auditorias/iniciar', ['categoria_id' => $this->categoria->id])->json('data.id');
+        $mensagem = 'Categoria em auditoria: nenhum item pode entrar, sair ou ser inativado nela até a auditoria ser finalizada.';
+
+        // Sair da categoria auditada liberaria as saídas; entrar nela mudaria a contagem já começada.
+        $this->putJson("/api/catalogo/{$this->item->id}", ['categoria_id' => $outra->id])
+            ->assertStatus(423)->assertJsonPath('message', $mensagem);
+        $this->putJson("/api/catalogo/{$teclado->id}", ['categoria_id' => $this->categoria->id])
+            ->assertStatus(423)->assertJsonPath('message', $mensagem);
+        // Inativado, o item sumiria da contagem e da conferência, mas o ajuste sairia ao finalizar.
+        $this->deleteJson("/api/catalogo/{$this->item->id}")
+            ->assertStatus(423)->assertJsonPath('message', $mensagem);
+
+        $this->putJson("/api/catalogo/{$this->item->id}", ['nome' => 'Mouse USB sem fio', 'categoria_id' => $this->categoria->id])
+            ->assertOk();
+        $this->assertSame($this->categoria->id, $this->item->fresh()->categoria_id);
+        $this->assertNull($this->item->fresh()->deleted_at);
+
+        $this->postJson("/api/auditorias/{$auditoria}/finalizar")->assertOk();
+        $this->putJson("/api/catalogo/{$this->item->id}", ['categoria_id' => $outra->id])->assertOk();
+        $this->deleteJson("/api/catalogo/{$this->item->id}")->assertOk();
+    }
+
     public function test_relatorios_usam_o_fuso_horario_local(): void
     {
         $this->actingAs($this->gestor(), 'jwt');
@@ -243,6 +327,17 @@ class EstoqueTest extends TestCase
             ->assertJsonPath('data.totais.saldo_inicial', 7);
         $this->getJson('/api/movimentacoes?data_inicio=2026-11-30&data_fim=2026-11-30')->assertJsonCount(1, 'data');
         $this->getJson('/api/movimentacoes?data_inicio=2026-12-01')->assertJsonCount(0, 'data');
+    }
+
+    public function test_lista_de_compras_ignora_item_sem_minimo_e_sem_consumo(): void
+    {
+        $this->actingAs($this->gestor(), 'jwt');
+        $semMinimo = Item::create(['categoria_id' => $this->categoria->id, 'nome' => 'Adaptador sob demanda', 'quantidade_minima' => 0, 'lead_time_dias' => 0]);
+
+        $lista = collect($this->getJson('/api/relatorios/criticos')->assertOk()->json('data'));
+
+        $this->assertNull($lista->firstWhere('item_id', $semMinimo->id));
+        $this->assertTrue($lista->every(fn ($linha) => $linha['sugestao_compra'] > 0));
     }
 
     public function test_lista_de_compras_ignora_saidas_estornadas(): void

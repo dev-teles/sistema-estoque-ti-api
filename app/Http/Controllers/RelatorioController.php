@@ -13,12 +13,12 @@ class RelatorioController extends Controller
 {
     /**
      * Fechamento mensal: ?mes=YYYY-MM
-     * Por item: saldo inicial, entradas (NF), consumo, baixas por dano, ajustes/estornos e saldo final.
+     * Por item: saldo inicial, entradas, consumo, baixas por dano, ajustes/estornos e saldo final.
      * `por_clinica`: quantidade baixada por clínica e item (uso e transferência, sem as saídas estornadas).
      */
     public function mensal(Request $request): JsonResponse
     {
-        $request->validate(['mes' => ['nullable', 'date_format:Y-m']]);
+        $request->validate(['mes' => ['nullable', 'date_format:Y-m']], ['mes.date_format' => 'Informe o mês no formato AAAA-MM (ex: 2026-12).']);
 
         $fuso = config('estoque.fuso_horario');
         $inicio = CarbonImmutable::createFromFormat('Y-m-d', ($request->query('mes') ?? now($fuso)->format('Y-m')).'-01', $fuso)->startOfDay();
@@ -31,8 +31,18 @@ class RelatorioController extends Controller
             ->whereIn('id', Movimentacao::query()->selectRaw('MAX(id)')->where('created_at', '<', $inicioUtc)->groupBy('item_id'))
             ->pluck('saldo_fisico_apos', 'item_id');
 
+        // Lançamento estornado dentro do próprio mês: ele e o estorno se anulam e ficam fora do fechamento.
+        // Estorno feito em mês posterior entra como ajuste daquele mês, e o mês já fechado não muda.
+        $estornosDoMes = Movimentacao::query()
+            ->where('tipo', Movimentacao::TIPO_ESTORNO)
+            ->whereBetween('created_at', [$inicioUtc, $fimUtc])
+            ->whereHas('estornada', fn ($q) => $q->whereBetween('created_at', [$inicioUtc, $fimUtc]))
+            ->get(['id', 'movimentacao_estornada_id']);
+        $anulados = $estornosDoMes->pluck('id')->merge($estornosDoMes->pluck('movimentacao_estornada_id'))->all();
+
         $agregados = Movimentacao::query()
             ->whereBetween('created_at', [$inicioUtc, $fimUtc])
+            ->whereNotIn('id', $anulados)
             ->groupBy('item_id')
             ->selectRaw(
                 'item_id,
@@ -79,7 +89,7 @@ class RelatorioController extends Controller
             ->map(fn ($l) => collect($l)->except('_relevante')->all())
             ->values();
 
-        $porClinica = $this->consumoPorClinica($inicioUtc, $fimUtc);
+        $porClinica = $this->consumoPorClinica($inicioUtc, $fimUtc, $anulados);
 
         return response()->json(['data' => [
             'mes' => $inicio->format('Y-m'),
@@ -99,12 +109,12 @@ class RelatorioController extends Controller
     }
 
     /** Ordem: Sede, demais clínicas por nome e "Não informada" (baixas anteriores às clínicas) por último. */
-    private function consumoPorClinica(CarbonImmutable $inicioUtc, CarbonImmutable $fimUtc): array
+    private function consumoPorClinica(CarbonImmutable $inicioUtc, CarbonImmutable $fimUtc, array $anulados): array
     {
         $somas = Movimentacao::query()
             ->where('tipo', Movimentacao::TIPO_SAIDA)
             ->whereIn('motivo', ['consumo', 'transferencia'])
-            ->whereDoesntHave('estornos')
+            ->whereNotIn('id', $anulados)
             ->whereBetween('created_at', [$inicioUtc, $fimUtc])
             ->groupBy('clinica_id', 'item_id')
             ->selectRaw('clinica_id, item_id, SUM(-delta_fisico) AS quantidade')
@@ -173,7 +183,8 @@ class RelatorioController extends Controller
                     'status_reposicao' => $item->estoque?->statusReposicao($item->quantidade_minima) ?? 'critico',
                 ];
             })
-            ->filter(fn ($l) => $l['saldo_disponivel'] <= $l['ponto_pedido'])
+            // Sem mínimo e sem consumo (ponto de pedido 0), não há o que comprar.
+            ->filter(fn ($l) => $l['saldo_disponivel'] <= $l['ponto_pedido'] && $l['sugestao_compra'] > 0)
             ->sortBy(fn ($l) => [$l['saldo_disponivel'] > 0 ? 1 : 0, $l['dias_cobertura'] ?? PHP_INT_MAX])
             ->values();
 

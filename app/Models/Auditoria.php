@@ -46,4 +46,12 @@ class Auditoria extends Model
     {
         return $this->status === self::STATUS_EM_ANDAMENTO;
     }
+
+    /** Alguma das categorias tem auditoria aberta (as saídas e as mudanças nos itens dela ficam bloqueadas). */
+    public static function abertaEm(int ...$categoriaIds): bool
+    {
+        return static::whereIn('categoria_id', $categoriaIds)
+            ->where('status', self::STATUS_EM_ANDAMENTO)
+            ->exists();
+    }
 }

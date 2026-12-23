@@ -140,4 +140,68 @@ class ReservaEdicaoTest extends TestCase
         $this->editar($id, ['clinica_id' => $this->norte, 'solicitante' => 'Setor: RH'])
             ->assertStatus(422)->assertJsonPath('errors.solicitante.0', 'Setor do prédio só vale para a Sede.');
     }
+
+    public function test_troca_para_item_que_a_mesma_tarefa_do_auvo_ja_reservou_e_recusada(): void
+    {
+        $ledger = app(LedgerService::class);
+        $mouse = $ledger->reservar($this->mouse, 2, 'Ana (Tarefa Auvo #500)', 'Trocar o mouse', 500, $this->sede);
+        $ledger->reservar($this->teclado, 2, 'Ana (Tarefa Auvo #500)', 'Trocar o mouse', 500, $this->sede);
+
+        $this->editar($mouse->id, ['item_id' => $this->teclado->id, 'solicitante' => 'Ana (Tarefa Auvo #500)'])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Esta tarefa do Auvo já tem uma retirada de "Teclado ABNT2". Escolha outro item.');
+
+        $this->assertSame($this->mouse->id, Reserva::find($mouse->id)->item_id);
+        $this->assertSame(2, $this->mouse->estoque()->first()->saldo_reservado);
+        $this->assertSame(2, $this->teclado->estoque()->first()->saldo_reservado);
+    }
+
+    public function test_retirada_de_clinica_desativada_continua_editavel_na_mesma_clinica(): void
+    {
+        $id = $this->postJson('/api/reservas', [
+            'item_id' => $this->mouse->id, 'quantidade' => 2, 'clinica_id' => $this->norte,
+            'solicitante' => 'Dra. Paula', 'observacao' => 'Entrega na clínica',
+        ])->assertCreated()->json('data.id');
+        Clinica::whereKey($this->norte)->update(['ativa' => false]);
+
+        $this->editar($id, ['quantidade' => 1, 'clinica_id' => $this->norte, 'solicitante' => 'Dra. Paula'])->assertOk();
+        $this->assertSame(1, Reserva::find($id)->quantidade);
+
+        // Para outra retirada, a clínica desativada não pode ser escolhida.
+        $outra = $this->reservar();
+        $this->editar($outra, ['clinica_id' => $this->norte, 'solicitante' => 'Dra. Paula'])
+            ->assertStatus(422)->assertJsonPath('errors.clinica_id.0', 'Clínica inexistente ou desativada.');
+    }
+
+    public function test_entrega_numa_clinica_nao_aceita_retirada_de_setor_do_predio(): void
+    {
+        $id = $this->reservar(); // Sede, "Setor: RH"
+
+        $this->postJson("/api/reservas/$id/confirmar", ['clinica_id' => $this->norte])
+            ->assertStatus(422)->assertJsonPath('errors.clinica_id.0', 'Setor do prédio só vale para a Sede.');
+        $this->assertSame(Reserva::STATUS_RESERVADO, Reserva::find($id)->status);
+
+        $this->postJson("/api/reservas/$id/confirmar", ['clinica_id' => $this->sede])->assertOk();
+    }
+
+    public function test_na_sede_a_retirada_e_sempre_na_sala_do_ti(): void
+    {
+        $dados = ['item_id' => $this->mouse->id, 'quantidade' => 1, 'clinica_id' => $this->sede, 'solicitante' => 'Setor: RH'];
+
+        $this->postJson('/api/reservas', $dados + ['observacao' => 'Entrega na clínica — levar no 3º andar'])
+            ->assertStatus(422)->assertJsonPath('errors.observacao.0', 'Na Sede a retirada é sempre na sala do TI.');
+        $id = $this->postJson('/api/reservas', $dados + ['observacao' => 'Retirada na sala do TI'])->assertCreated()->json('data.id');
+        $this->editar($id, $dados + ['observacao' => 'Entrega na clínica'])->assertStatus(422);
+    }
+
+    public function test_aviso_de_retirada_ja_finalizada_diz_a_situacao(): void
+    {
+        $entregue = $this->reservar();
+        $this->postJson("/api/reservas/$entregue/confirmar")->assertOk();
+        $cancelada = $this->reservar();
+        $this->postJson("/api/reservas/$cancelada/cancelar")->assertOk();
+
+        $this->postJson("/api/reservas/$entregue/confirmar")->assertStatus(422)->assertJsonPath('message', 'Esta retirada já foi entregue.');
+        $this->postJson("/api/reservas/$cancelada/cancelar")->assertStatus(422)->assertJsonPath('message', 'Esta retirada já foi cancelada.');
+    }
 }

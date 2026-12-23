@@ -85,7 +85,8 @@ class SanitizeInput
         return $response;
     }
 
-    private function trimResponsePayload(array $payload, bool $isRoot = true): array
+    /** Em "errors" as chaves são nomes de campo: o erro de "password" precisa chegar à tela. */
+    private function trimResponsePayload(array $payload, bool $isRoot = true, bool $stripKeys = true): array
     {
         if ($isRoot) {
             unset($payload['links']);
@@ -96,12 +97,12 @@ class SanitizeInput
 
         $trimmed = [];
         foreach ($payload as $key => $value) {
-            if (is_string($key) && in_array($key, self::STRIP_RESPONSE_KEYS, true)) {
+            if ($stripKeys && is_string($key) && in_array($key, self::STRIP_RESPONSE_KEYS, true)) {
                 continue;
             }
 
             if (is_array($value)) {
-                $trimmed[$key] = $this->trimResponsePayload($value, false);
+                $trimmed[$key] = $this->trimResponsePayload($value, false, $stripKeys && ! ($isRoot && $key === 'errors'));
             } elseif (is_string($value)) {
                 $trimmed[$key] = trim($value);
             } else {
@@ -121,7 +122,9 @@ class SanitizeInput
                 return 'Upload de arquivos não é permitido nesta rota.';
             }
 
-            foreach (new \RecursiveIteratorIterator(new \RecursiveArrayIterator($files)) as $file) {
+            // CHILD_ARRAYS_ONLY: sem isso o iterador entra no próprio UploadedFile e nenhum arquivo é conferido.
+            $arquivos = new \RecursiveIteratorIterator(new \RecursiveArrayIterator($files, \RecursiveArrayIterator::CHILD_ARRAYS_ONLY));
+            foreach ($arquivos as $file) {
                 if (! $file instanceof UploadedFile || ! $file->isValid()) {
                     return 'Arquivo enviado é inválido ou está corrompido.';
                 }

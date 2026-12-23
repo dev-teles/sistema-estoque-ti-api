@@ -43,12 +43,12 @@ class AuvoService
                     'apiToken' => $this->apiToken,
                 ]);
             } catch (\Throwable) {
-                throw new RegraNegocioException('Serviço de integração externa indisponível no momento.');
+                throw new RegraNegocioException('Serviço de integração externa indisponível no momento.', 503);
             }
 
             $token = $response->json('result.accessToken');
             if ($response->failed() || ! $token) {
-                throw new RegraNegocioException('Falha ao autenticar no serviço externo.');
+                throw new RegraNegocioException('Falha ao autenticar no serviço externo.', 502);
             }
 
             return (string) $token;
@@ -64,7 +64,7 @@ class AuvoService
             try {
                 return $this->http()->withToken($token)->get("{$this->baseUrl}/{$caminho}");
             } catch (\Throwable) {
-                throw new RegraNegocioException('Serviço de integração externa indisponível no momento.');
+                throw new RegraNegocioException('Serviço de integração externa indisponível no momento.', 503);
             }
         };
 

@@ -190,6 +190,14 @@ class EquipamentoTest extends TestCase
 
         $this->post($rota, ['arquivo' => UploadedFile::fake()->createWithContent('falsa.xlsx', 'isto não é um zip')])->assertStatus(422);
         $this->post($rota, ['arquivo' => UploadedFile::fake()->createWithContent('x.php', '<?php')])->assertStatus(422);
+
+        // Uma planilha válida com outro nome também é recusada: vale a extensão e o nome, não só o conteúdo.
+        $bloqueado = 'Tipo ou extensão de arquivo não permitido por motivos de segurança.';
+        foreach (['planilha.txt', 'planilha.exe', 'evil.php.xlsx'] as $nome) {
+            $valida = $this->planilha(['A1' => 'Setor', 'B1' => 'Patrimônio', 'C1' => 'Equipamento']);
+            $arquivo = new UploadedFile($valida->getPathname(), $nome, null, null, true);
+            $this->post($rota, ['arquivo' => $arquivo])->assertStatus(422)->assertJsonPath('message', $bloqueado);
+        }
         $this->postJson($rota)->assertStatus(422)->assertJsonPath('message', 'Escolha uma planilha .xlsx.');
 
         // Entidades XML (XXE / expansão exponencial) e conteúdo que descompacta para muito além do arquivo enviado.

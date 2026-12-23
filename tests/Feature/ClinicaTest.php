@@ -11,6 +11,7 @@ use App\Models\Reserva;
 use App\Models\User;
 use App\Services\LedgerService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class ClinicaTest extends TestCase
@@ -88,6 +89,11 @@ class ClinicaTest extends TestCase
 
         $this->assertArrayHasKey('clinica', $dados);
         $this->assertNull($dados['clinica']);
+
+        $this->postJson('/api/estoque/saida', ['item_id' => $this->item->id, 'quantidade' => 1, 'motivo' => 'dano'])
+            ->assertStatus(422)->assertJsonPath('errors.justificativa.0', 'Informe o que aconteceu com o item na baixa por dano.');
+        $this->getJson('/api/relatorios/mensal?mes=12-2026')
+            ->assertStatus(422)->assertJsonPath('errors.mes.0', 'Informe o mês no formato AAAA-MM (ex: 2026-12).');
     }
 
     public function test_transferencia_com_clinica_dispensa_setor_e_pessoa(): void
@@ -107,6 +113,8 @@ class ClinicaTest extends TestCase
         $saida = ['item_id' => $this->item->id, 'quantidade' => 1, 'motivo' => 'consumo'];
 
         $this->postJson('/api/estoque/saida', $saida + ['clinica_id' => $norte->id, 'destino' => 'Setor: RH • Pessoa: Ana'])
+            ->assertStatus(422)->assertJsonPath('errors.destino.0', 'Setor do prédio só vale para a Sede.');
+        $this->postJson('/api/estoque/saida', $saida + ['clinica_id' => $norte->id, 'destino' => ' setor: RH • Pessoa: Ana'])
             ->assertStatus(422)->assertJsonPath('errors.destino.0', 'Setor do prédio só vale para a Sede.');
         $this->postJson('/api/estoque/saida', $saida + ['clinica_id' => $norte->id, 'destino' => 'Dra. Ana'])->assertCreated();
         $this->postJson('/api/estoque/saida', $saida + ['clinica_id' => $this->sede()->id, 'destino' => 'Setor: RH'])->assertCreated();
@@ -249,6 +257,36 @@ class ClinicaTest extends TestCase
             ['Não informada', 'Mouse USB', 1],
         ], array_map(fn ($l) => [$l['clinica'], $l['item'], $l['quantidade']], $porClinica));
         $this->assertSame([$this->sede()->id, $norte->id, null], array_column($porClinica, 'clinica_id'));
+    }
+
+    public function test_fechamento_de_mes_passado_nao_muda_com_estorno_posterior(): void
+    {
+        $norte = $this->novaClinica('Clínica Norte');
+        $this->travelTo(Carbon::parse('2026-11-20 10:00', 'America/Sao_Paulo')->utc());
+        $this->operadorComEstoque();
+        $saida = fn (int $qtd) => $this->postJson('/api/estoque/saida', [
+            'item_id' => $this->item->id, 'quantidade' => $qtd, 'motivo' => 'consumo', 'clinica_id' => $norte->id,
+        ])->assertCreated()->json('data.id');
+        $mantida = $saida(3);
+        $anuladaNoMes = $saida(2);
+        $this->postJson('/api/estoque/estorno', ['movimentacao_id' => $anuladaNoMes, 'justificativa' => 'Saída lançada em duplicidade'])
+            ->assertCreated();
+
+        $novembro = fn () => $this->getJson('/api/relatorios/mensal?mes=2026-11')->assertOk()->json('data');
+        $antes = $novembro();
+        // Lançamento e estorno no mesmo mês se anulam nas duas abas, que fecham entre si.
+        $this->assertSame(3, $antes['totais']['consumo']);
+        $this->assertSame(0, $antes['totais']['ajustes']);
+        $this->assertSame(3, array_sum(array_column($antes['por_clinica'], 'quantidade')));
+
+        // Estorno feito em dezembro: novembro já fechou e não muda; o estorno é ajuste de dezembro.
+        $this->travelTo(Carbon::parse('2026-12-05 10:00', 'America/Sao_Paulo')->utc());
+        $this->postJson('/api/estoque/estorno', ['movimentacao_id' => $mantida, 'justificativa' => 'Devolvido pela clínica'])
+            ->assertCreated();
+
+        $this->assertSame($antes, $novembro());
+        $this->getJson('/api/relatorios/mensal?mes=2026-12')->assertOk()
+            ->assertJsonPath('data.totais.ajustes', 3)->assertJsonPath('data.por_clinica', []);
     }
 
     public function test_sede_ja_vem_cadastrada_e_aparece_primeiro(): void

@@ -119,6 +119,12 @@ class LedgerService
 
             $anterior = $reserva->quantidade;
             if ((int) $reserva->item_id !== $item->id) {
+                // Cada tarefa do Auvo tem no máximo uma retirada por item (chave única no banco).
+                $repetido = $reserva->auvo_task_id && Reserva::where('auvo_task_id', $reserva->auvo_task_id)
+                    ->where('item_id', $item->id)->whereKeyNot($reserva->id)->exists();
+                if ($repetido) {
+                    throw new RegraNegocioException("Esta tarefa do Auvo já tem uma retirada de \"{$item->nome}\". Escolha outro item.");
+                }
                 $antigo = Item::withTrashed()->findOrFail($reserva->item_id);
                 $this->lancar($antigo, Movimentacao::TIPO_CANCELAMENTO_RESERVA, $anterior, 0, -$anterior, [
                     'reserva_id' => $reserva->id,
@@ -259,11 +265,7 @@ class LedgerService
 
     private function garantirSemAuditoria(Item $item): void
     {
-        $emCurso = Auditoria::where('categoria_id', $item->categoria_id)
-            ->where('status', Auditoria::STATUS_EM_ANDAMENTO)
-            ->exists();
-
-        if ($emCurso) {
+        if (Auditoria::abertaEm($item->categoria_id)) {
             throw new RegraNegocioException(
                 'Esta categoria está em auditoria: saídas, retiradas e estornos ficam bloqueados até a auditoria ser finalizada.',
                 423
@@ -274,7 +276,9 @@ class LedgerService
     private function garantirReservaAberta(Reserva $reserva): void
     {
         if ($reserva->status !== Reserva::STATUS_RESERVADO) {
-            throw new RegraNegocioException("Reserva já se encontra com status \"{$reserva->status}\".");
+            throw new RegraNegocioException($reserva->status === Reserva::STATUS_ENTREGUE
+                ? 'Esta retirada já foi entregue.'
+                : 'Esta retirada já foi cancelada.');
         }
     }
 

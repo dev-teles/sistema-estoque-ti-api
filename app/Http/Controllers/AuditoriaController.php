@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exceptions\RegraNegocioException;
 use App\Models\Auditoria;
 use App\Models\AuditoriaContagem;
+use App\Models\Categoria;
 use App\Models\Item;
 use App\Services\LedgerService;
 use Illuminate\Http\JsonResponse;
@@ -44,8 +45,20 @@ class AuditoriaController extends Controller
         $contagens = $auditoria->contagens()->with('user:id,name')->get()->keyBy('item_id');
 
         $itens = Item::withTrashed()
-            ->where('categoria_id', $auditoria->categoria_id)
-            ->when($auditoria->emAndamento(), fn ($q) => $q->whereNull('deleted_at'))
+            ->where(function ($q) use ($auditoria, $contagens) {
+                if ($auditoria->emAndamento()) {
+                    $q->where('categoria_id', $auditoria->categoria_id)->whereNull('deleted_at');
+
+                    return;
+                }
+                // Finalizada é um retrato do dia: os itens contados (mesmo que depois mudem de categoria ou
+                // sejam inativados) e os que estavam ativos na categoria quando ela foi finalizada.
+                $fim = $auditoria->finalizada_em ?? now();
+                $q->whereIn('id', $contagens->keys())
+                    ->orWhere(fn ($q) => $q->where('categoria_id', $auditoria->categoria_id)
+                        ->where('created_at', '<=', $fim)
+                        ->where(fn ($q) => $q->whereNull('deleted_at')->orWhere('deleted_at', '>', $fim)));
+            })
             ->orderBy('nome')
             ->get(['id', 'nome', 'unidade_medida'])
             ->map(function (Item $item) use ($contagens, $auditoria) {
@@ -76,9 +89,10 @@ class AuditoriaController extends Controller
         ]);
 
         $auditoria = DB::transaction(function () use ($dados, $request) {
-            $existe = Auditoria::where('categoria_id', $dados['categoria_id'])
-                ->where('status', Auditoria::STATUS_EM_ANDAMENTO)->lockForUpdate()->exists();
-            if ($existe) {
+            // Trava a linha da categoria: sem isso, dois cliques ao mesmo tempo abririam duas auditorias,
+            // porque o bloqueio de uma consulta sem resultado não impede o outro de inserir.
+            Categoria::whereKey($dados['categoria_id'])->lockForUpdate()->firstOrFail();
+            if (Auditoria::abertaEm((int) $dados['categoria_id'])) {
                 throw new RegraNegocioException('Já existe uma auditoria em andamento para esta categoria.');
             }
 

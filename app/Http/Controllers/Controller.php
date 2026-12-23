@@ -42,7 +42,7 @@ abstract class Controller
      */
     protected function recusarSetorForaDaSede(?int $clinicaId, ?string $vinculo, string $campo): void
     {
-        if (! $clinicaId || ! str_starts_with(ltrim((string) $vinculo), 'Setor:')) {
+        if (! $clinicaId || ! str_starts_with(mb_strtolower(ltrim((string) $vinculo)), 'setor:')) {
             return;
         }
         if (! Clinica::whereKey($clinicaId)->value('sede')) {

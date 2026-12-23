@@ -76,7 +76,9 @@ class EstoqueController extends Controller
             'clinica_id' => ['nullable', 'required_unless:motivo,dano', 'integer', $this->clinicaAtiva()],
             'destino' => ['nullable', 'string', 'max:150'],
             'justificativa' => ['nullable', 'required_if:motivo,dano', 'string', 'max:500'],
-        ], self::MENSAGENS_CLINICA);
+        ], self::MENSAGENS_CLINICA + [
+            'justificativa.required_if' => 'Informe o que aconteceu com o item na baixa por dano.',
+        ]);
         $this->recusarSetorForaDaSede($dados['clinica_id'] ?? null, $dados['destino'] ?? null, 'destino');
 
         $mov = $this->ledger->saida(Item::findOrFail($dados['item_id']), (int) $dados['quantidade'], $dados['motivo'], [

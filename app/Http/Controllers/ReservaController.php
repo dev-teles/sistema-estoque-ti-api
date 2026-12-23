@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Http\Resources\ReservaResource;
+use App\Models\Clinica;
 use App\Models\Item;
 use App\Models\Reserva;
 use App\Services\LedgerService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /** Fluxo de balcão de TI: reservas → entrega (saída) ou cancelamento. */
 class ReservaController extends Controller
@@ -52,7 +54,7 @@ class ReservaController extends Controller
     /** Só retiradas que ainda aguardam retirada; trocar item ou quantidade ajusta o saldo reservado. */
     public function update(Request $request, Reserva $reserva): ReservaResource
     {
-        $dados = $this->dadosDaReserva($request);
+        $dados = $this->dadosDaReserva($request, $reserva);
 
         $reserva = $this->ledger->editarReserva(
             $reserva, Item::findOrFail($dados['item_id']), (int) $dados['quantidade'],
@@ -63,16 +65,24 @@ class ReservaController extends Controller
     }
 
     /** Mesmas regras para criar e para editar uma retirada. */
-    private function dadosDaReserva(Request $request): array
+    private function dadosDaReserva(Request $request, ?Reserva $atual = null): array
     {
+        // Retirada feita quando a clínica estava ativa continua editável (e entregável) sem trocar de clínica.
+        $continuaNaClinica = $atual && (int) $request->input('clinica_id') === (int) $atual->clinica_id;
+
         $dados = $request->validate([
             'item_id' => ['required', $this->existe('itens', true)],
             'quantidade' => ['required', 'integer', 'min:1', 'max:1000000'],
             'solicitante' => ['required', 'string', 'max:150'],
-            'clinica_id' => ['required', 'integer', $this->clinicaAtiva()],
+            'clinica_id' => ['required', 'integer', $continuaNaClinica ? $this->existe('clinicas') : $this->clinicaAtiva()],
             'observacao' => ['nullable', 'string', 'max:255'],
         ], self::MENSAGENS_CLINICA);
         $this->recusarSetorForaDaSede((int) $dados['clinica_id'], $dados['solicitante'], 'solicitante');
+        // A tela já fixa "Retirada na sala do TI" na Sede; a API garante o mesmo para quem a chama direto.
+        $entregaNaClinica = str_starts_with(mb_strtolower(ltrim((string) ($dados['observacao'] ?? ''))), 'entrega na clínica');
+        if ($entregaNaClinica && Clinica::whereKey($dados['clinica_id'])->value('sede')) {
+            throw ValidationException::withMessages(['observacao' => 'Na Sede a retirada é sempre na sala do TI.']);
+        }
 
         return $dados;
     }
@@ -85,6 +95,8 @@ class ReservaController extends Controller
         ], self::MENSAGENS_CLINICA);
 
         $clinicaId = isset($dados['clinica_id']) ? (int) $dados['clinica_id'] : null;
+        // Escolher a clínica na entrega (ex.: reserva do Auvo) segue a mesma regra de criar a retirada.
+        $this->recusarSetorForaDaSede($clinicaId, $reserva->solicitante, 'clinica_id');
 
         return new ReservaResource(
             $this->ledger->confirmarReserva($reserva, $clinicaId)->load(['item', 'user', 'finalizador', 'clinica'])
