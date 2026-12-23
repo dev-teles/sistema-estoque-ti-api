@@ -5,7 +5,6 @@ namespace Database\Seeders;
 use App\Enums\Role;
 use App\Models\Categoria;
 use App\Models\Clinica;
-use App\Models\Concerns\HasRowLevelSecurity;
 use App\Models\Fornecedor;
 use App\Models\Item;
 use App\Models\NotaFiscal;
@@ -68,6 +67,7 @@ class DatabaseSeeder extends Seeder
         $ledger = app(LedgerService::class);
         mt_srand(crc32('ESTOQUE_TI')); // determinístico
 
+        $hoje = Carbon::getTestNow(); // nos testes, o "hoje" congelado; fora deles, null (relógio real)
         Carbon::setTestNow(now()->subDays(45)->setTime(9, 0));
         auth()->setUser($gestorTi);
 
@@ -153,23 +153,22 @@ class DatabaseSeeder extends Seeder
         }
 
         // Reservas pendentes (hoje): a da Sede é retirada na sala do TI; a da clínica, entregue lá.
-        Carbon::setTestNow();
+        // Saem dos itens que ainda têm saldo: qual deles acaba depende do dia da semana em que o seeder roda.
+        Carbon::setTestNow($hoje);
         auth()->setUser($operTi);
-        foreach (array_slice($itens, 0, 3) as $k => $i) {
-            $disp = $i['item']->estoque()->first()->saldo_disponivel;
-            if ($disp >= 2) {
-                $ledger->reservar(
-                    $i['item'],
-                    min(2 + $k, $disp),
-                    $k < 2 ? $vinculo($clinicas[$k], $k) : $solicitantes[$k % count($solicitantes)],
-                    $k === 1 ? 'Entrega na clínica' : 'Retirada na sala do TI',
-                    null,
-                    $k < 2 ? $clinicas[$k] : null // a terceira fica sem clínica, como as que chegam do Auvo
-                );
-            }
+        $comSaldo = array_values(array_filter($itens, fn ($i) => $i['item']->estoque()->first()->saldo_disponivel >= 2));
+        foreach (array_slice($comSaldo, 0, 3) as $k => $i) {
+            $ledger->reservar(
+                $i['item'],
+                min(2 + $k, $i['item']->estoque()->first()->saldo_disponivel),
+                $k < 2 ? $vinculo($clinicas[$k], $k) : $solicitantes[$k % count($solicitantes)],
+                $k === 1 ? 'Entrega na clínica' : 'Retirada na sala do TI',
+                null,
+                $k < 2 ? $clinicas[$k] : null // a terceira fica sem clínica, como as que chegam do Auvo
+            );
         }
 
         auth()->forgetUser();
-        HasRowLevelSecurity::bindDbSession(null);
+        User::bindDbSession(null);
     }
 }

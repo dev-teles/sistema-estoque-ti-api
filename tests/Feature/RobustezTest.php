@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Categoria;
 use App\Models\Clinica;
-use App\Models\Concerns\HasRowLevelSecurity;
 use App\Models\Item;
 use App\Models\Reserva;
 use App\Models\User;
@@ -79,7 +78,7 @@ class RobustezTest extends TestCase
         $token = $this->postJson('/api/auth/login', ['email' => $alvo->email, 'password' => 'password'])->json('token');
         $this->app['auth']->forgetGuards();
         $this->actingAs($admin, 'jwt');
-        HasRowLevelSecurity::bindDbSession($admin); // os testes reutilizam a mesma conexão do login acima
+        User::bindDbSession($admin); // os testes reutilizam a mesma conexão do login acima
 
         $this->putJson("/api/usuarios/{$admin->id}", ['ativo' => 0])->assertStatus(422);
         $this->assertTrue($admin->fresh()->ativo);

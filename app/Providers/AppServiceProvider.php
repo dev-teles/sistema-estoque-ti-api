@@ -2,7 +2,6 @@
 
 namespace App\Providers;
 
-use App\Models\Concerns\HasRowLevelSecurity;
 use App\Models\User;
 use App\Services\JwtService;
 use Illuminate\Auth\Events\Authenticated;
@@ -24,20 +23,20 @@ class AppServiceProvider extends ServiceProvider
         Model::preventLazyLoading(! $this->app->isProduction());
         Model::preventSilentlyDiscardingAttributes(true);
 
-        if ($this->app->isProduction() || filter_var(env('FORCE_HTTPS', false), FILTER_VALIDATE_BOOLEAN)) {
+        if ($this->app->isProduction() || config('estoque.force_https')) {
             URL::forceScheme('https');
         }
 
         // Guard JWT stateless (HS256) + vínculo de contexto RLS na sessão da base de dados.
         Auth::viaRequest('jwt', function (Request $request) {
             $user = app(JwtService::class)->authenticate($request);
-            HasRowLevelSecurity::bindDbSession($user);
+            User::bindDbSession($user);
 
             return $user;
         });
 
-        Event::listen(Authenticated::class, fn (Authenticated $e) => HasRowLevelSecurity::bindDbSession($e->user instanceof User ? $e->user : null));
-        Event::listen(Logout::class, fn () => HasRowLevelSecurity::bindDbSession(null));
+        Event::listen(Authenticated::class, fn (Authenticated $e) => User::bindDbSession($e->user instanceof User ? $e->user : null));
+        Event::listen(Logout::class, fn () => User::bindDbSession(null));
 
         // Proteção contra força bruta e abuso de API (Rate Limiting em camadas).
         $email = fn (Request $request) => is_string($valor = $request->input('email')) ? strtolower($valor) : '';

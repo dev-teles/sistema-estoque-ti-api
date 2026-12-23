@@ -6,14 +6,29 @@ use App\Models\Clinica;
 use App\Models\Movimentacao;
 use App\Models\Reserva;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class DadosDemonstracaoTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_dados_de_demonstracao_dao_baixa_com_clinica(): void
+    /** Os 45 dias de demonstração pulam fins de semana: o resultado não pode depender do dia em que o seeder roda. */
+    public static function diasDaSemana(): array
     {
+        $dias = [];
+        foreach (['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'] as $i => $nome) {
+            $dias[$nome] = [Carbon::parse('2026-12-21 10:00')->addDays($i)->toDateTimeString()];
+        }
+
+        return $dias;
+    }
+
+    #[DataProvider('diasDaSemana')]
+    public function test_dados_de_demonstracao_dao_baixa_com_clinica(string $hoje): void
+    {
+        Carbon::setTestNow($hoje);
         $this->seed();
 
         $saidas = Movimentacao::where('tipo', Movimentacao::TIPO_SAIDA)->get();

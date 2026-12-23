@@ -104,7 +104,7 @@ Na API:
 
 ```bash
 ./vendor/bin/pint
-php artisan test --testsuite=Feature
+php artisan test
 ```
 
 O Pint formata o código. No Windows, use `php vendor/bin/pint`.

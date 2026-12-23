@@ -38,7 +38,7 @@ class SanitizeInput
 
     public function handle(Request $request, Closure $next): Response
     {
-        $forceHttps = app()->isProduction() || filter_var(env('FORCE_HTTPS', false), FILTER_VALIDATE_BOOLEAN);
+        $forceHttps = app()->isProduction() || config('estoque.force_https');
         if ($forceHttps && ! $request->secure() && strtolower((string) $request->header('X-Forwarded-Proto')) !== 'https') {
             return response()->json(['message' => 'Conexão insegura bloqueada: utilize HTTPS.'], 403);
         }

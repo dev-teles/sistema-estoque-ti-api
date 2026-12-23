@@ -41,8 +41,20 @@ if errorlevel 1 (
     echo ATIVO ^(127.0.0.1:3306^)
 )
 
-:: 2. Frontend Web Vite (porta 5173)
-<nul set /p "=[2/3] Frontend Web Vite (porta 5173)...      "
+:: 2. Frontend Web (porta 5173): serve a versao compilada em dist com o "vite preview"
+if not exist "%BASE_DIR%\sistema-estoque-ti-web\dist\index.html" (
+    echo Compilando a interface pela primeira vez ^(npm run build^)...
+    pushd "%BASE_DIR%\sistema-estoque-ti-web"
+    set "PATH=%NODE_DIR%;%PATH%"
+    call "%NODE_DIR%\npm.cmd" run build > "%LOG_DIR%\frontend-build.log" 2>&1
+    popd
+    if not exist "%BASE_DIR%\sistema-estoque-ti-web\dist\index.html" (
+        echo FALHOU ^(veja %LOG_DIR%\frontend-build.log^)
+        pause
+        exit /b 1
+    )
+)
+<nul set /p "=[2/3] Frontend Web (porta 5173)...           "
 netstat -ano | findstr /R /C:":5173 .*LISTENING" >nul 2>&1
 if errorlevel 1 (
     set "VBS_WEB=%TEMP%\run_web_estoque.vbs"

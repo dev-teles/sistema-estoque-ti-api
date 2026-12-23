@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Http\Resources\UserResource;
-use App\Models\Concerns\HasRowLevelSecurity;
 use App\Models\LogAcesso;
 use App\Models\User;
 use App\Services\JwtService;
@@ -38,7 +37,7 @@ class AuthController extends Controller
 
         // O navegador pode ainda ter a sessão de outra pessoa: a partir daqui quem age é quem entrou.
         auth('jwt')->setUser($user);
-        HasRowLevelSecurity::bindDbSession($user);
+        User::bindDbSession($user);
 
         $updates = ['ultimo_login_em' => now()];
         if (Hash::needsRehash($user->password)) {
