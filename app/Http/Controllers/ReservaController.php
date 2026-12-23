@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Resources\ReservaResource;
 use App\Models\Clinica;
 use App\Models\Item;
+use App\Models\Movimentacao;
 use App\Models\Reserva;
 use App\Services\LedgerService;
 use Illuminate\Http\Request;
@@ -20,12 +21,16 @@ class ReservaController extends Controller
     /** Por padrão lista apenas as pendentes; ?status=todas|entregue|cancelado para o histórico. */
     public function index(Request $request): AnonymousResourceCollection
     {
-        $request->validate(['status' => ['nullable', Rule::in(['reservado', 'entregue', 'cancelado', 'todas'])]]);
+        $request->validate(['status' => ['nullable', Rule::in(['reservado', 'entregue', 'cancelado', 'finalizadas', 'todas'])]]);
 
         $status = $request->query('status') ?: Reserva::STATUS_RESERVADO;
-        $query = Reserva::with(['item', 'user', 'finalizador', 'clinica']);
+        $query = Reserva::with(['item', 'user', 'finalizador', 'clinica'])
+            // Entregue cuja saída foi estornada depois: o item voltou ao estoque.
+            ->withExists(['movimentacoes as saida_estornada' => fn ($q) => $q->where('tipo', Movimentacao::TIPO_SAIDA)->has('estornos')]);
 
-        if ($status !== 'todas') {
+        if ($status === 'finalizadas') {
+            $query->whereIn('status', [Reserva::STATUS_ENTREGUE, Reserva::STATUS_CANCELADO]);
+        } elseif ($status !== 'todas') {
             $query->where('status', $status);
         }
         if ($busca = $this->busca($request)) {
@@ -34,7 +39,12 @@ class ReservaController extends Controller
                 ->orWhereHas('item', fn ($i) => $i->where('nome', 'like', $like)));
         }
 
-        $status === Reserva::STATUS_RESERVADO ? $query->oldest('id') : $query->latest('id');
+        match ($status) {
+            Reserva::STATUS_RESERVADO => $query->oldest('id'),
+            'todas' => $query->latest('id'),
+            // Entregues e canceladas: a finalizada por último vem primeiro, mesmo que tenha sido criada antes.
+            default => $query->latest('finalizada_em')->latest('id'),
+        };
 
         return ReservaResource::collection($query->paginate($this->perPage($request)));
     }
@@ -109,6 +119,14 @@ class ReservaController extends Controller
 
         return new ReservaResource(
             $this->ledger->cancelarReserva($reserva, $dados['justificativa'] ?? null)->load(['item', 'user', 'finalizador', 'clinica'])
+        );
+    }
+
+    /** Desfaz um cancelamento feito por engano: reserva de novo a mesma quantidade. */
+    public function reabrir(Reserva $reserva): ReservaResource
+    {
+        return new ReservaResource(
+            $this->ledger->reabrirReserva($reserva)->load(['item', 'user', 'finalizador', 'clinica'])
         );
     }
 }

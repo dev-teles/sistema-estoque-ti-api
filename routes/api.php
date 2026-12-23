@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Route;
 
 /*
 | API RESTful — Sistema de Gestão de Estoque de TI.
-| Autenticação: Bearer Token JWT (HS256).
+| Autenticação: JWT (HS256) no cookie HttpOnly `estoque_ti_jwt` (ou cabeçalho Bearer).
 | RBAC: middleware `role:` (App\Http\Middleware\EnsureRole).
 */
 
@@ -47,6 +47,11 @@ Route::middleware(['auth:jwt', 'throttle:api'])->group(function () {
         Route::put('usuarios/{usuario}', [UsuarioController::class, 'update']);
 
         Route::get('logs-acesso', [LogAcessoController::class, 'index']);
+
+        // Cadastro de clínicas e exclusão definitiva de equipamento ficam com o Admin.
+        Route::post('clinicas', [ClinicaController::class, 'store']);
+        Route::put('clinicas/{clinica}', [ClinicaController::class, 'update']);
+        Route::delete('equipamentos/{equipamento}', [EquipamentoController::class, 'destroy']);
     });
 
     Route::get('categorias', [CategoriaController::class, 'index']);
@@ -55,8 +60,6 @@ Route::middleware(['auth:jwt', 'throttle:api'])->group(function () {
 
     // 3. Clínicas atendidas e a Sede (destino das baixas)
     Route::get('clinicas', [ClinicaController::class, 'index']);
-    Route::post('clinicas', [ClinicaController::class, 'store']);
-    Route::put('clinicas/{clinica}', [ClinicaController::class, 'update']);
 
     // 4. Catálogo de itens de TI
     Route::get('catalogo', [CatalogoController::class, 'index']);
@@ -79,12 +82,12 @@ Route::middleware(['auth:jwt', 'throttle:api'])->group(function () {
     Route::put('reservas/{reserva}', [ReservaController::class, 'update']);
     Route::post('reservas/{reserva}/confirmar', [ReservaController::class, 'confirmar']);
     Route::post('reservas/{reserva}/cancelar', [ReservaController::class, 'cancelar']);
+    Route::post('reservas/{reserva}/reabrir', [ReservaController::class, 'reabrir']);
 
     // 6b. Equipamentos serializados (notebooks, impressoras por setor/pessoa)
     Route::get('equipamentos', [EquipamentoController::class, 'index']);
     Route::post('equipamentos', [EquipamentoController::class, 'store']);
     Route::put('equipamentos/{equipamento}', [EquipamentoController::class, 'update']);
-    Route::delete('equipamentos/{equipamento}', [EquipamentoController::class, 'destroy']);
     Route::post('equipamentos/importar/previa', [EquipamentoController::class, 'previa']);
     Route::post('equipamentos/importar', [EquipamentoController::class, 'importar']);
 

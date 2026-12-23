@@ -185,6 +185,30 @@ class LedgerService
         });
     }
 
+    /** Retirada cancelada por engano volta a aguardar retirada, reservando de novo a mesma quantidade. */
+    public function reabrirReserva(Reserva $reserva): Reserva
+    {
+        return DB::transaction(function () use ($reserva) {
+            $reserva = Reserva::whereKey($reserva->id)->lockForUpdate()->firstOrFail();
+            if ($reserva->status !== Reserva::STATUS_CANCELADO) {
+                throw new RegraNegocioException('Só retirada cancelada pode ser reaberta.');
+            }
+            $item = Item::find($reserva->item_id)
+                ?? throw new RegraNegocioException('O item desta retirada foi inativado.');
+            $this->garantirSemAuditoria($item);
+
+            $q = $reserva->quantidade;
+            $this->lancar($item, Movimentacao::TIPO_RESERVA, $q, 0, +$q, [
+                'reserva_id' => $reserva->id,
+                'destino' => $reserva->solicitante,
+            ]);
+
+            $reserva->forceFill(['status' => Reserva::STATUS_RESERVADO, 'finalizada_por' => null, 'finalizada_em' => null])->save();
+
+            return $reserva;
+        });
+    }
+
     /** Reverte integralmente uma entrada ou saída anterior. */
     public function estornarMovimentacao(Movimentacao $original, string $justificativa): Movimentacao
     {

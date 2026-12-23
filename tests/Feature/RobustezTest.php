@@ -48,7 +48,7 @@ class RobustezTest extends TestCase
     {
         $this->postJson('/api/auth/login', ['email' => ['a@a.com'], 'password' => 'x'])->assertStatus(422);
 
-        $this->actingAs(User::factory()->gestor()->create(), 'jwt');
+        $this->actingAs(User::factory()->admin()->create(), 'jwt');
         $this->postJson('/api/clinicas', ['nome' => ['SupraMed']])->assertStatus(422);
     }
 
@@ -63,7 +63,7 @@ class RobustezTest extends TestCase
     {
         $operador = User::factory()->gestor()->create();
         $outro = User::factory()->gestor()->create();
-        $token = $this->postJson('/api/auth/login', ['email' => $operador->email, 'password' => 'password'])->json('token');
+        $token = $this->tokenDoLogin($this->postJson('/api/auth/login', ['email' => $operador->email, 'password' => 'password']));
         $this->app['auth']->forgetGuards();
 
         $this->withHeader('Cookie', "estoque_ti_jwt={$token}")
@@ -75,7 +75,7 @@ class RobustezTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
         $alvo = User::factory()->gestor()->create();
-        $token = $this->postJson('/api/auth/login', ['email' => $alvo->email, 'password' => 'password'])->json('token');
+        $token = $this->tokenDoLogin($this->postJson('/api/auth/login', ['email' => $alvo->email, 'password' => 'password']));
         $this->app['auth']->forgetGuards();
         $this->actingAs($admin, 'jwt');
         User::bindDbSession($admin); // os testes reutilizam a mesma conexão do login acima
@@ -267,7 +267,7 @@ class RobustezTest extends TestCase
         $entrar = function () use ($admin) {
             $this->app['auth']->forgetGuards();
 
-            return $this->postJson('/api/auth/login', ['email' => $admin->email, 'password' => 'password'])->json('token');
+            return $this->tokenDoLogin($this->postJson('/api/auth/login', ['email' => $admin->email, 'password' => 'password']));
         };
         $situacao = function (string $token) {
             $this->app['auth']->forgetGuards();

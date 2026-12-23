@@ -194,6 +194,73 @@ class ReservaEdicaoTest extends TestCase
         $this->editar($id, $dados + ['observacao' => 'Entrega na clínica'])->assertStatus(422);
     }
 
+    public function test_retirada_cancelada_por_engano_pode_ser_reaberta(): void
+    {
+        $id = $this->reservar(3);
+        $this->postJson("/api/reservas/$id/cancelar")->assertOk();
+        $this->assertSame(0, $this->reservado($this->mouse));
+
+        $this->postJson("/api/reservas/$id/reabrir")->assertOk()->assertJsonPath('data.status', Reserva::STATUS_RESERVADO);
+        $this->assertSame(3, $this->reservado($this->mouse));
+        $this->assertSame(Movimentacao::TIPO_RESERVA, Movimentacao::where('reserva_id', $id)->latest('id')->value('tipo'));
+
+        // Só a cancelada volta.
+        $this->postJson("/api/reservas/$id/reabrir")
+            ->assertStatus(422)->assertJsonPath('message', 'Só retirada cancelada pode ser reaberta.');
+        $this->postJson("/api/reservas/$id/confirmar")->assertOk();
+        $this->postJson("/api/reservas/$id/reabrir")->assertStatus(422);
+    }
+
+    public function test_reabrir_respeita_saldo_auditoria_e_item_inativo(): void
+    {
+        $id = $this->reservar(8);
+        $this->postJson("/api/reservas/$id/cancelar")->assertOk();
+        $outra = $this->reservar(5); // sobram 5 disponíveis, menos que as 8 da reaberta
+        $this->postJson("/api/reservas/$id/reabrir")->assertStatus(422);
+        $this->assertSame(Reserva::STATUS_CANCELADO, Reserva::find($id)->status);
+
+        $this->postJson("/api/reservas/$outra/cancelar")->assertOk();
+        $this->mouse->delete();
+        $this->postJson("/api/reservas/$id/reabrir")
+            ->assertStatus(422)->assertJsonPath('message', 'O item desta retirada foi inativado.');
+        $this->mouse->restore();
+
+        $this->postJson('/api/auditorias/iniciar', ['categoria_id' => $this->mouse->categoria_id])->assertCreated();
+        $this->postJson("/api/reservas/$id/reabrir")->assertStatus(423);
+    }
+
+    public function test_lista_de_finalizadas_mostra_a_saida_estornada(): void
+    {
+        $entregue = $this->reservar(1);
+        $this->postJson("/api/reservas/$entregue/confirmar")->assertOk();
+        $estornada = $this->reservar(1);
+        $this->postJson("/api/reservas/$estornada/confirmar")->assertOk();
+        $saida = Movimentacao::where('reserva_id', $estornada)->where('tipo', Movimentacao::TIPO_SAIDA)->value('id');
+        $this->postJson('/api/estoque/estorno', ['movimentacao_id' => $saida, 'justificativa' => 'Devolvido pelo setor'])->assertCreated();
+        $cancelada = $this->reservar(1);
+        $this->postJson("/api/reservas/$cancelada/cancelar")->assertOk();
+        $this->reservar(1); // aguardando retirada não entra
+
+        $lista = collect($this->getJson('/api/reservas?status=finalizadas')->assertOk()->json('data'));
+
+        $this->assertSame([$cancelada, $estornada, $entregue], $lista->pluck('id')->all());
+        $this->assertSame([false, true, false], $lista->pluck('saida_estornada')->all());
+    }
+
+    public function test_finalizadas_vem_na_ordem_em_que_foram_finalizadas(): void
+    {
+        $criadaAntes = $this->reservar(1);
+        $criadaDepois = $this->reservar(1);
+        $this->postJson("/api/reservas/$criadaDepois/confirmar")->assertOk();
+        $this->travel(5)->minutes();
+        $this->postJson("/api/reservas/$criadaAntes/cancelar")->assertOk();
+
+        $ids = collect($this->getJson('/api/reservas?status=finalizadas')->assertOk()->json('data'))->pluck('id')->all();
+
+        // A cancelada agora há pouco vem primeiro, mesmo tendo sido criada antes.
+        $this->assertSame([$criadaAntes, $criadaDepois], $ids);
+    }
+
     public function test_aviso_de_retirada_ja_finalizada_diz_a_situacao(): void
     {
         $entregue = $this->reservar();

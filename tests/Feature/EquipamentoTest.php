@@ -233,6 +233,29 @@ class EquipamentoTest extends TestCase
         $this->assertSame(1, Equipamento::count());
     }
 
+    public function test_so_o_admin_exclui_equipamento(): void
+    {
+        $admin = User::factory()->admin()->create(); // antes de entrar: o Operador não cria usuários
+        $this->entrar('gestor');
+        $id = $this->postJson('/api/equipamentos', $this->novo())->assertCreated()->json('data.id');
+
+        $this->deleteJson("/api/equipamentos/$id")->assertForbidden();
+        $this->assertSame(1, Equipamento::count());
+
+        $this->actingAs($admin, 'jwt');
+        $this->deleteJson("/api/equipamentos/$id")->assertOk();
+    }
+
+    public function test_clinica_desativada_tem_a_mesma_mensagem_das_retiradas(): void
+    {
+        $this->entrar('gestor');
+        $fechada = Clinica::create(['nome' => 'Clínica Fechada']);
+        $fechada->forceFill(['ativa' => false])->save();
+
+        $this->postJson('/api/equipamentos', $this->novo(['clinica_id' => $fechada->id, 'setor' => null]))
+            ->assertStatus(422)->assertJsonPath('errors.clinica_id.0', 'Clínica inexistente ou desativada.');
+    }
+
     public function test_filtra_equipamentos_sem_responsavel(): void
     {
         $this->entrar('gestor');

@@ -291,7 +291,7 @@ class ClinicaTest extends TestCase
 
     public function test_sede_ja_vem_cadastrada_e_aparece_primeiro(): void
     {
-        $this->actingAs($this->gestor(), 'jwt');
+        $this->actingAs(User::factory()->admin()->create(), 'jwt');
         $this->postJson('/api/clinicas', ['nome' => 'Alfa Clínica'])->assertCreated();
 
         $this->getJson('/api/clinicas')->assertOk()
@@ -300,9 +300,20 @@ class ClinicaTest extends TestCase
             ->assertJsonPath('data.1.nome', 'Alfa Clínica');
     }
 
-    public function test_gestor_cadastra_renomeia_e_desativa_clinica(): void
+    public function test_so_o_admin_cadastra_e_altera_clinica(): void
     {
         $this->actingAs($this->gestor(), 'jwt');
+        $norte = $this->novaClinica('Clínica Norte');
+
+        $this->postJson('/api/clinicas', ['nome' => 'Clínica Centro'])->assertForbidden();
+        $this->putJson("/api/clinicas/{$norte->id}", ['ativa' => false])->assertForbidden();
+        $this->assertTrue($norte->fresh()->ativa);
+        $this->getJson('/api/clinicas')->assertOk(); // continua escolhendo a clínica nas retiradas
+    }
+
+    public function test_admin_cadastra_renomeia_e_desativa_clinica(): void
+    {
+        $this->actingAs(User::factory()->admin()->create(), 'jwt');
 
         $id = $this->postJson('/api/clinicas', ['nome' => 'Clínica Centr', 'endereco' => 'Centro'])
             ->assertCreated()->json('data.id');
@@ -321,7 +332,7 @@ class ClinicaTest extends TestCase
 
     public function test_sede_nao_pode_ser_desativada(): void
     {
-        $this->actingAs($this->gestor(), 'jwt');
+        $this->actingAs(User::factory()->admin()->create(), 'jwt');
 
         $this->putJson("/api/clinicas/{$this->sede()->id}", ['ativa' => false])
             ->assertStatus(422)

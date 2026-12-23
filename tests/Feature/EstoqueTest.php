@@ -58,9 +58,10 @@ class EstoqueTest extends TestCase
         $resp = $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'password'])
             ->assertOk()
             ->assertCookie('estoque_ti_jwt')
-            ->assertJsonStructure(['token', 'token_type', 'expires_in', 'user' => ['id', 'role', 'role_label']]);
+            ->assertJsonStructure(['expires_in', 'user' => ['id', 'role', 'role_label']])
+            ->assertJsonMissingPath('token'); // o site usa só o cookie HttpOnly
 
-        $token = $resp->json('token');
+        $token = $this->tokenDoLogin($resp);
         $this->assertSame(2, substr_count($token, '.'));
 
         // Autenticação via cookie HttpOnly server-side
@@ -450,8 +451,8 @@ class EstoqueTest extends TestCase
         $this->assertSame('Placa queimada por surto elétrico', $movModel->justificativa);
 
         // Verifica que o payload do JWT não expõe sub, role ou jti em texto aberto
-        $token = $this->postJson('/api/auth/login', ['email' => $gestor->email, 'password' => 'password'])
-            ->assertOk()->json('token');
+        $token = $this->tokenDoLogin($this->postJson('/api/auth/login', ['email' => $gestor->email, 'password' => 'password'])
+            ->assertOk());
         [, $payloadB64] = explode('.', $token);
         $payload = json_decode((string) base64_decode(strtr($payloadB64, '-_', '+/')), true);
         $this->assertArrayHasKey('enc', $payload);
@@ -526,7 +527,8 @@ class EstoqueTest extends TestCase
         $this->assertNotNull($cookie);
         $this->assertTrue($cookie->isHttpOnly());
         $this->assertSame('strict', $cookie->getSameSite());
-        $this->assertNotSame($resp->json('token'), $cookie->getValue());
+        $this->assertNull($resp->json('token'));
+        $this->assertNotSame($this->tokenDoLogin($resp), $cookie->getValue()); // o cookie guarda o token cifrado
 
         // Autentica com o valor cifrado do cookie e cria um novo usuário
         $novoId = $this->withHeader('Cookie', 'estoque_ti_jwt='.urlencode((string) $cookie->getValue()))

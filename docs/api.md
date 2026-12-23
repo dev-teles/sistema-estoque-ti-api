@@ -9,13 +9,7 @@ Referência de todas as rotas, definidas em [`routes/api.php`](../routes/api.php
 
 ## Autenticação
 
-O `POST /auth/login` devolve um token JWT válido por 8 horas e também o grava no cookie `estoque_ti_jwt` (`HttpOnly`). No navegador, o cookie basta. Em outros clientes, envie:
-
-```
-Authorization: Bearer <token>
-```
-
-Se a requisição tiver os dois, vale o cookie.
+O `POST /auth/login` grava o token JWT, válido por 8 horas, só no cookie `estoque_ti_jwt` (`HttpOnly`, cifrado). O token não vem no corpo da resposta: assim nenhum script da página consegue lê-lo. Clientes que não são navegador guardam o cookie e o reenviam a cada requisição.
 
 ## Erros
 
@@ -63,8 +57,6 @@ Resposta do login:
 
 ```json
 {
-  "token": "eyJ...",
-  "token_type": "Bearer",
   "expires_in": 28800,
   "user": {
     "id": 1,
@@ -115,8 +107,8 @@ A clínica (ou a Sede) é o destino das baixas. A Sede vem cadastrada (`sede: tr
 | Método | Rota | Perfil | Descrição |
 | --- | --- | --- | --- |
 | `GET` | `/clinicas` | todos | Só as ativas, Sede primeiro e depois por nome. `todas=1` inclui as desativadas |
-| `POST` | `/clinicas` | todos | `{ nome, endereco, ativa }`. Nome único, até 150 caracteres. Responde `201` |
-| `PUT` | `/clinicas/{id}` | todos | Mesmos campos. Desativar a Sede dá `422` |
+| `POST` | `/clinicas` | admin | `{ nome, endereco, ativa }`. Nome único, até 150 caracteres. Responde `201` |
+| `PUT` | `/clinicas/{id}` | admin | Mesmos campos. Desativar a Sede dá `422` |
 
 Cada clínica: `{ id, nome, endereco, ativa, sede }`.
 
@@ -221,11 +213,12 @@ Exemplo:
 
 | Método | Rota | Perfil | Descrição |
 | --- | --- | --- | --- |
-| `GET` | `/reservas?status=&search=` | todos | Lista paginada. `status`: `reservado` (padrão), `entregue`, `cancelado` ou `todas` |
+| `GET` | `/reservas?status=&search=` | todos | Lista paginada. `status`: `reservado` (padrão), `entregue`, `cancelado`, `finalizadas` (entregues e canceladas, mais recentes primeiro) ou `todas`. Cada retirada traz `saida_estornada`: `true` quando foi entregue e a saída foi estornada depois |
 | `POST` | `/reservas` | todos | `{ item_id, quantidade, solicitante, clinica_id, observacao }`. Observação opcional. Responde `201` |
 | `PUT` | `/reservas/{id}` | todos | Mesmos campos do `POST`. Só enquanto aguarda retirada (senão `422`). Trocar item ou quantidade lança reserva ou cancelamento de reserva no histórico |
 | `POST` | `/reservas/{id}/confirmar` | todos | `{ clinica_id }`, opcional. Entrega e dá baixa no saldo físico |
 | `POST` | `/reservas/{id}/cancelar` | todos | `{ justificativa }`, opcional. Libera a quantidade reservada |
+| `POST` | `/reservas/{id}/reabrir` | todos | Desfaz um cancelamento: a retirada volta a aguardar retirada e reserva de novo a mesma quantidade. Só para cancelada (`422`), com item ativo e saldo disponível; bloqueada durante auditoria da categoria (`423`) |
 
 Reserva já entregue ou cancelada não muda mais (`422`).
 
@@ -238,7 +231,7 @@ A baixa da entrega vai para o `clinica_id` enviado ou, sem ele, para a clínica 
 | `GET` | `/equipamentos?search=&tipo=&setor=&clinica_id=&status=&sem_responsavel=1` | todos | Lista paginada, com o local em `clinica`. Traz também `setores`, com todos os setores em uso. A busca também procura pelo nome da clínica |
 | `POST` | `/equipamentos` | todos | Cria. Responde `201` |
 | `PUT` | `/equipamentos/{id}` | todos | Edita. Envie todos os campos obrigatórios |
-| `DELETE` | `/equipamentos/{id}` | todos | Exclui em definitivo |
+| `DELETE` | `/equipamentos/{id}` | admin | Exclui em definitivo |
 | `POST` | `/equipamentos/importar/previa` | todos | Lê a planilha sem gravar |
 | `POST` | `/equipamentos/importar` | todos | Grava os equipamentos novos |
 
@@ -312,7 +305,7 @@ O webhook exige o cabeçalho `X-Auvo-Token` igual a `AUVO_WEBHOOK_SECRET`, ou um
 { "taskID": 123, "item_id": 1, "quantidade": 1, "customerDescription": "Financeiro", "orientation": "Trocar mouse" }
 ```
 
-`taskID` e `item_id` são obrigatórios. Responde `201` com `reserva_id`. Se a mesma tarefa chegar de novo para o mesmo item, responde `200` com a reserva já criada.
+`taskID` e `item_id` são obrigatórios. Responde `201` com `reserva_id`. Se a mesma tarefa chegar de novo para o mesmo item, responde `200` com a reserva já criada, mesmo que ela tenha sido cancelada: o Auvo reenvia notificações sozinho, e recriar a reserva traria de volta um cancelamento feito de propósito. Cancelou por engano? Use `POST /reservas/{id}/reabrir`.
 
 ## Auditorias
 

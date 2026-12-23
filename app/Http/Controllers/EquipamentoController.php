@@ -156,7 +156,7 @@ class EquipamentoController extends Controller
             'patrimonio.regex' => 'O número de patrimônio deve ter exatamente 4 dígitos (ex: 2136).',
             'patrimonio.unique' => 'Já existe um equipamento cadastrado com este número de patrimônio.',
             'clinica_id.required' => 'Escolha o local do equipamento: a Sede ou uma clínica.',
-        ]);
+        ] + self::MENSAGENS_CLINICA);
 
         // Setor do prédio só existe na Sede; numa clínica, `pessoa` é a supervisora.
         $naSede = (bool) Clinica::whereKey($dados['clinica_id'])->value('sede');

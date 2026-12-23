@@ -48,9 +48,8 @@ class AuthController extends Controller
 
         $jwt = $this->jwt->issue($user);
 
+        // O token vai só no cookie HttpOnly: no corpo, um script na página poderia lê-lo.
         return response()->json([
-            'token' => $jwt['token'],
-            'token_type' => 'Bearer',
             'expires_in' => $jwt['expires_in'],
             'user' => new UserResource($user),
         ])->withCookie($this->jwt->makeCookie($jwt['token']));

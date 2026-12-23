@@ -20,12 +20,14 @@ class PerfisTest extends TestCase
 
     private const SO_ADMIN = [
         'GET usuarios', 'POST usuarios', 'PUT usuarios/{usuario}', 'GET logs-acesso',
+        'POST clinicas', 'PUT clinicas/{clinica}', 'DELETE equipamentos/{equipamento}',
     ];
 
     public static function acessosNegados(): array
     {
         $casos = [];
-        // Só o admin cuida de usuários e logs; o Operador de TI (cargo "gestor") pode todo o resto.
+        // Só o admin cuida de usuários, logs, cadastro de clínicas e exclusão de equipamento;
+        // o Operador de TI (cargo "gestor") pode todo o resto.
         foreach (self::SO_ADMIN as $rota) {
             $casos["operador de TI: $rota"] = ['gestor', $rota];
         }

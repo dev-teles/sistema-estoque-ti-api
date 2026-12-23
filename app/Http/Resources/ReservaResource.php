@@ -27,6 +27,10 @@ class ReservaResource extends JsonResource
             ] : null),
             'quantidade' => $this->quantidade,
             'status' => $this->status,
+            'saida_estornada' => $this->when(
+                array_key_exists('saida_estornada', $this->resource->getAttributes()),
+                fn () => (bool) $this->saida_estornada
+            ),
             'observacao' => $this->observacao,
             'criado_por' => $this->whenLoaded('user', fn () => ['id' => $this->user->id, 'name' => $this->user->name]),
             'finalizada_por' => $this->whenLoaded('finalizador', fn () => $this->finalizador
