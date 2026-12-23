@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Concerns\HasRowLevelSecurity;
 use App\Models\Item;
 use App\Models\LogAcesso;
 use App\Models\Reserva;
@@ -51,7 +50,7 @@ class AuvoController extends Controller
                 ?? User::where('ativo', true)->orderBy('id')->firstOrFail();
             auth('jwt')->setUser($operadorPadrao);
             auth()->setUser($operadorPadrao);
-            HasRowLevelSecurity::bindDbSession($operadorPadrao);
+            User::bindDbSession($operadorPadrao);
         }
 
         $dados = $request->validate([
