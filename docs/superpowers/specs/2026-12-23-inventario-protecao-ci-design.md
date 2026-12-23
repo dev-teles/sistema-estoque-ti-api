@@ -33,11 +33,12 @@ O componente `LimiteDeErro` fica em volta do conteúdo de cada aba.
 
 ## Testes automáticos (GitHub Actions)
 
-- **API:** Pint e a bateria inteira em SQLite. Um segundo job roda a mesma bateria num MariaDB, como no servidor, para pegar o que só o MySQL faz (travas, chaves estrangeiras, desfazer migrações).
+- **API:** Pint e a bateria inteira em SQLite. Um segundo job desfaz e refaz todas as migrações num MariaDB, como no servidor, e roda a mesma bateria nele. Assim aparece o que só o MySQL faz (travas, chaves estrangeiras, gatilhos, desfazer migrações).
 - **Interface:** `npm ci`, lint e build.
 - **Quando rodam:** em todo envio e em todo PR. Um envio novo na mesma branch cancela o anterior.
 
 ## Decisões de quem constrói
 
-- **Versões nos testes automáticos:** PHP 8.4, a da máquina de desenvolvimento, e MariaDB 11.4 LTS. O servidor usa um MariaDB da linha 10.5 em diante.
-- **Node:** 22 LTS, compatível com o Vite 8.
+- **PHP:** 8.3, a que o README indica, e 8.4, a da máquina de desenvolvimento. O Pint instalado exige 8.3 ou mais.
+- **MariaDB:** 11.4 LTS. Os scripts do servidor chamam `mariadbd.exe`, que existe da 10.5 em diante, e o MariaDB 10.4 do XAMPP também passou na bateria.
+- **Node:** a LTS do momento (`lts/*`), compatível com o Vite 8.

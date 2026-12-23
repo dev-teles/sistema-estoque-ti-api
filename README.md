@@ -74,6 +74,8 @@ php artisan test
 
 Os testes usam SQLite em memória e não tocam no seu banco. Um recurso obsoleto do PHP faz o teste falhar, para o aviso aparecer antes de virar erro numa versão nova.
 
+A cada envio ao GitHub e a cada PR, o GitHub Actions roda o Pint e os testes no PHP 8.3 e 8.4 com SQLite, e de novo num MariaDB, onde também desfaz e refaz todas as migrações (`.github/workflows/testes.yml`).
+
 ## Variáveis de ambiente
 
 A lista completa está no [.env.example](.env.example). As próprias do sistema:
