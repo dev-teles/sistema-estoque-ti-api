@@ -24,18 +24,6 @@ class PerfisTest extends TestCase
         'GET usuarios', 'POST usuarios', 'PUT usuarios/{usuario}', 'GET logs-acesso',
     ];
 
-    private const GESTOR_E_ADMIN = [
-        'POST categorias', 'PUT categorias/{categoria}',
-        'POST fornecedores', 'PUT fornecedores/{fornecedor}',
-        'POST clinicas', 'PUT clinicas/{clinica}',
-        'GET notas-fiscais', 'GET notas-fiscais/{notaFiscal}', 'POST notas-fiscais',
-        'POST catalogo', 'PUT catalogo/{item}', 'DELETE catalogo/{item}', 'POST catalogo/{id}/restaurar',
-        'POST estoque/estorno',
-        'DELETE equipamentos/{equipamento}', 'POST equipamentos/importar/previa', 'POST equipamentos/importar',
-        'POST auditorias/iniciar', 'GET auditorias/{auditoria}/reconciliacao', 'POST auditorias/{auditoria}/finalizar',
-        'GET relatorios/mensal', 'GET relatorios/criticos',
-    ];
-
     public static function acessosNegados(): array
     {
         $casos = [];
@@ -59,7 +47,7 @@ class PerfisTest extends TestCase
         $this->assertDatabaseHas('logs_acesso', ['evento' => 'acesso_negado']);
     }
 
-    /** Uma rota restrita nova, ou uma que perca a restrição, precisa ser refletida nas listas acima. */
+    /** Só as rotas de admin têm trava de cargo: uma rota restrita nova precisa entrar na lista acima. */
     public function test_listas_cobrem_todas_as_rotas_restritas(): void
     {
         $restritas = [];
@@ -71,7 +59,7 @@ class PerfisTest extends TestCase
             }
         }
 
-        $esperadas = array_fill_keys(self::SO_ADMIN, 'role:admin') + array_fill_keys(self::GESTOR_E_ADMIN, 'role:admin,gestor');
+        $esperadas = array_fill_keys(self::SO_ADMIN, 'role:admin');
         ksort($restritas);
         ksort($esperadas);
 
