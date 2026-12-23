@@ -593,15 +593,10 @@ class EstoqueTest extends TestCase
             ->assertHeader('Cross-Origin-Resource-Policy', 'same-origin')
             ->assertHeader('Permissions-Policy');
 
-        // 3. Force HTTPS: quando FORCE_HTTPS=true, requisições HTTP sem TLS são bloqueadas com 403
-        putenv('FORCE_HTTPS=true');
-        $_ENV['FORCE_HTTPS'] = 'true';
-        try {
-            $this->getJson('http://localhost/api/catalogo')->assertForbidden();
-            $this->withHeader('X-Forwarded-Proto', 'https')->getJson('http://localhost/api/catalogo')->assertOk();
-        } finally {
-            putenv('FORCE_HTTPS=false');
-            $_ENV['FORCE_HTTPS'] = 'false';
-        }
+        // 3. Force HTTPS: quando FORCE_HTTPS=true, requisições HTTP sem TLS são bloqueadas com 403.
+        // Lido da config, e não do env(), para continuar valendo com a configuração em cache.
+        config(['estoque.force_https' => true]);
+        $this->getJson('http://localhost/api/catalogo')->assertForbidden();
+        $this->withHeader('X-Forwarded-Proto', 'https')->getJson('http://localhost/api/catalogo')->assertOk();
     }
 }
