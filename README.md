@@ -69,10 +69,10 @@ O Vite encaminha `/api` para a porta 8000. Se existirem certificados em `C:/sist
 ### Testes
 
 ```bash
-php artisan test --testsuite=Feature
+php artisan test
 ```
 
-Os testes usam SQLite em memória e não tocam no seu banco. O `--testsuite=Feature` é necessário porque o `phpunit.xml` também cita a pasta `tests/Unit`, que não existe no projeto.
+Os testes usam SQLite em memória e não tocam no seu banco. Um recurso obsoleto do PHP faz o teste falhar, para o aviso aparecer antes de virar erro numa versão nova.
 
 ## Variáveis de ambiente
 
@@ -156,9 +156,11 @@ Os scripts ficam guardados em [scripts/windows](scripts/windows) e rodam a parti
 
 | Script | O que faz |
 | --- | --- |
-| `iniciar-sistema.bat` | Sobe o MariaDB (3306), a interface (5173) e a API (8000) em segundo plano |
+| `iniciar-sistema.bat` | Sobe o MariaDB (3306), a interface compilada (5173) e a API (8000) em segundo plano. Compila a interface se a pasta `dist` ainda não existir |
 | `parar-sistema.bat` | Encerra os três serviços |
-| `atualizar-sistema.bat` | Para os serviços, baixa a `main` dos dois repositórios, instala dependências, roda as migrations e inicia de novo |
+| `atualizar-sistema.bat` | Para os serviços, baixa a `main` dos dois repositórios, instala dependências, roda as migrations, guarda a configuração da API em cache, compila a interface e inicia de novo |
+
+Como a configuração da API fica em cache, uma mudança no `.env` só vale depois de rodar o `atualizar-sistema.bat` de novo, ou `php artisan optimize`.
 
 Os scripts esperam PHP, Node.js, MariaDB e Git em `%LOCALAPPDATA%\Programs`, e o banco em `C:\sistema-estoque-ti\mariadb-data`. O endereço da rede (`192.168.100.11`) está escrito no `iniciar-sistema.bat` e no `vite.config.ts` da interface: se o IP do servidor mudar, altere os dois.
 

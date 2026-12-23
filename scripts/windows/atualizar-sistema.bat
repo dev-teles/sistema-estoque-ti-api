@@ -79,6 +79,9 @@ for /L %%i in (1,1,20) do (
 :db_pronto
 "%PHP_DIR%\php.exe" artisan migrate --force
 "%PHP_DIR%\php.exe" artisan optimize:clear
+:: Guarda config, rotas, eventos e views em cache: a API responde mais rapido.
+:: Mudou o .env? Rode este script de novo, ou "php artisan optimize", para valer.
+"%PHP_DIR%\php.exe" artisan optimize
 
 :: 3. Atualizar Web (Frontend React/Vite)
 echo.
@@ -114,6 +117,14 @@ echo       Instalando dependencias Node ^(npm install^)...
 call "%NODE_DIR%\npm.cmd" install
 if errorlevel 1 (
     echo [ERRO] Falha no npm install.
+    pause
+    exit /b 1
+)
+
+echo       Compilando a interface ^(npm run build^)...
+call "%NODE_DIR%\npm.cmd" run build
+if errorlevel 1 (
+    echo [ERRO] Falha ao compilar a interface.
     pause
     exit /b 1
 )
