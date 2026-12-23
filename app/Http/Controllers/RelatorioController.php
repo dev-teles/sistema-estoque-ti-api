@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Clinica;
 use App\Models\Item;
 use App\Models\Movimentacao;
-use App\Models\NotaFiscal;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -80,7 +79,6 @@ class RelatorioController extends Controller
             ->map(fn ($l) => collect($l)->except('_relevante')->all())
             ->values();
 
-        $notas = NotaFiscal::whereBetween('created_at', [$inicioUtc, $fimUtc])->count();
         $porClinica = $this->consumoPorClinica($inicioUtc, $fimUtc);
 
         return response()->json(['data' => [
@@ -94,7 +92,6 @@ class RelatorioController extends Controller
                 'ajustes' => $linhas->sum('ajustes'),
                 'saldo_final' => $linhas->sum('saldo_final'),
                 'valor_entradas' => round($linhas->sum('valor_entradas'), 2),
-                'notas_fiscais' => $notas,
             ],
             'itens' => $linhas,
             'por_clinica' => $porClinica,

@@ -148,7 +148,7 @@ Campos de criar e editar:
 | Método | Rota | Perfil | Descrição |
 | --- | --- | --- | --- |
 | `GET` | `/estoque?search=&categoria_id=&status=&sort=` | todos | Saldos, paginado. `status`: `regular`, `alerta` ou `critico`. `sort`: `nome`, `saldo` ou `status` |
-| `POST` | `/estoque/entrada` | todos | `{ item_id, quantidade, nota_fiscal_id, valor_unitario, justificativa }`. Só os dois primeiros são obrigatórios |
+| `POST` | `/estoque/entrada` | todos | `{ item_id, quantidade, valor_unitario, justificativa }`. Só os dois primeiros são obrigatórios |
 | `POST` | `/estoque/saida` | todos | `{ item_id, quantidade, motivo, clinica_id, destino, justificativa }` |
 | `POST` | `/estoque/estorno` | todos | `{ movimentacao_id, justificativa }`, com justificativa de 10 a 500 caracteres |
 
@@ -179,7 +179,7 @@ O estorno desfaz uma entrada ou saída inteira, uma única vez, e herda a clíni
 
 `GET /movimentacoes` (todos): histórico paginado, do mais recente para o mais antigo. Somente leitura.
 
-Filtros: `item_id`, `user_id`, `reserva_id`, `nota_fiscal_id`, `auditoria_id`, `clinica_id`, `tipo`, `data_inicio` e `data_fim` (`AAAA-MM-DD`).
+Filtros: `item_id`, `user_id`, `reserva_id`, `auditoria_id`, `clinica_id`, `tipo`, `data_inicio` e `data_fim` (`AAAA-MM-DD`).
 
 | `tipo` | Efeito |
 | --- | --- |
@@ -205,7 +205,6 @@ Exemplo:
   "valor_unitario": null,
   "item": { "id": 1, "nome": "Mouse USB óptico", "unidade_medida": "un" },
   "user": { "id": 1, "name": "Ana Souza" },
-  "nota_fiscal": null,
   "clinica_id": 1,
   "clinica": { "id": 1, "nome": "Sede Grupo RioMais" },
   "reserva_id": null,
@@ -315,42 +314,9 @@ O webhook exige o cabeçalho `X-Auvo-Token` igual a `AUVO_WEBHOOK_SECRET`, ou um
 
 `taskID` e `item_id` são obrigatórios. Responde `201` com `reserva_id`. Se a mesma tarefa chegar de novo para o mesmo item, responde `200` com a reserva já criada.
 
-## Rotas sem tela
+## Inventário
 
-Funcionam na API, mas a interface ainda não as usa.
-
-### Fornecedores
-
-| Método | Rota | Perfil | Descrição |
-| --- | --- | --- | --- |
-| `GET` | `/fornecedores?search=` | todos | Lista completa. Busca por nome ou CNPJ |
-| `POST` | `/fornecedores` | todos | `{ nome, cnpj, contato_nome, email, telefone }`. Nome e CNPJ obrigatórios. Responde `201` |
-| `PUT` | `/fornecedores/{id}` | todos | Mesmos campos |
-
-O CNPJ é único, pode vir com pontuação e é guardado só com os 14 dígitos.
-
-### Notas fiscais
-
-| Método | Rota | Perfil | Descrição |
-| --- | --- | --- | --- |
-| `GET` | `/notas-fiscais?search=&fornecedor_id=` | todos | Lista paginada. Busca pelo número |
-| `GET` | `/notas-fiscais/{id}` | todos | Detalhe com as entradas |
-| `POST` | `/notas-fiscais` | todos | Registra a nota e, se houver `itens`, dá entrada em todos. Responde `201` |
-
-```json
-{
-  "fornecedor_id": 1,
-  "numero": "12345",
-  "serie": "1",
-  "data_emissao": "2026-12-20",
-  "valor_total": 500.0,
-  "itens": [{ "item_id": 1, "quantidade": 10, "valor_unitario": 50.0 }]
-}
-```
-
-`fornecedor_id`, `numero` e `data_emissao` são obrigatórios. Aceita também `observacao` e até 200 itens. Número e série não se repetem para o mesmo fornecedor.
-
-### Auditorias de inventário
+Tela Inventário. A contagem é cega: quem conta não vê o saldo do sistema até a auditoria ser finalizada.
 
 | Método | Rota | Perfil | Descrição |
 | --- | --- | --- | --- |

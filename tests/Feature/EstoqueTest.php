@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Categoria;
 use App\Models\Clinica;
-use App\Models\Fornecedor;
 use App\Models\Item;
 use App\Models\LogAcesso;
 use App\Models\Movimentacao;
@@ -338,14 +337,6 @@ class EstoqueTest extends TestCase
         $gestor = $this->gestor();
         $this->actingAs($gestor, 'jwt');
 
-        $fornecedor = Fornecedor::create([
-            'nome' => 'Fornecedor Seguro Ltda',
-            'cnpj' => '11222333000188',
-            'contato_nome' => 'João Silva',
-            'email' => 'segredo@fornecedor.com.br',
-            'telefone' => '(11) 99999-8888',
-        ]);
-
         $this->postJson('/api/estoque/entrada', ['item_id' => $this->item->id, 'quantidade' => 5]);
         $this->postJson('/api/estoque/saida', [
             'item_id' => $this->item->id,
@@ -354,13 +345,6 @@ class EstoqueTest extends TestCase
             'destino' => 'Bancada Secreta TI',
             'justificativa' => 'Placa queimada por surto elétrico',
         ])->assertCreated();
-
-        $rawFornecedor = DB::table('fornecedores')->where('id', $fornecedor->id)->first();
-        $this->assertNotSame('segredo@fornecedor.com.br', $rawFornecedor->email);
-        $this->assertStringNotContainsString('segredo@fornecedor.com.br', (string) $rawFornecedor->email);
-        $this->assertNotSame('(11) 99999-8888', $rawFornecedor->telefone);
-        $this->assertSame('segredo@fornecedor.com.br', $fornecedor->fresh()->email);
-        $this->assertSame('(11) 99999-8888', $fornecedor->fresh()->telefone);
 
         $rawMov = DB::table('movimentacoes')->where('tipo', 'saida')->first();
         $this->assertStringNotContainsString('Bancada Secreta TI', (string) $rawMov->destino);
@@ -541,14 +525,6 @@ class EstoqueTest extends TestCase
             'arquivo' => $arquivoMalicioso,
         ], ['Accept' => 'application/json'])->assertStatus(422)
             ->assertJsonPath('message', 'Upload de arquivos não é permitido nesta rota.');
-
-        // 2. Validação de input: CNPJ com dígitos repetidos e telefone com caracteres inválidos são rejeitados
-        $this->postJson('/api/fornecedores', [
-            'nome' => 'Fornecedor Inválido',
-            'cnpj' => '11.111.111/1111-11',
-            'telefone' => 'abc-invalido',
-        ])->assertStatus(422)
-            ->assertJsonValidationErrors(['cnpj', 'telefone']);
     }
 
     public function test_trim_nas_respostas_security_headers_e_force_https(): void

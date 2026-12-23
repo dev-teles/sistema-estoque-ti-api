@@ -6,9 +6,7 @@ use App\Models\Auditoria;
 use App\Models\Categoria;
 use App\Models\Clinica;
 use App\Models\Equipamento;
-use App\Models\Fornecedor;
 use App\Models\Item;
-use App\Models\NotaFiscal;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
@@ -72,8 +70,6 @@ class PerfisTest extends TestCase
         $admin = User::factory()->admin()->create();
         $categoria = Categoria::create(['nome' => 'Periféricos']);
         $item = Item::create(['categoria_id' => $categoria->id, 'nome' => 'Mouse', 'quantidade_minima' => 0]);
-        $fornecedor = Fornecedor::create(['nome' => 'Loja', 'cnpj' => '12345678000190']);
-        $nota = NotaFiscal::forceCreate(['fornecedor_id' => $fornecedor->id, 'user_id' => $admin->id, 'numero' => '1', 'serie' => '', 'data_emissao' => '2026-01-01']);
         $equipamento = Equipamento::create(['tipo' => 'notebook', 'modelo' => 'Dell', 'patrimonio' => '2136', 'setor' => 'RH', 'status' => 'em_uso']);
         $auditoria = Auditoria::forceCreate(['categoria_id' => $categoria->id, 'iniciada_por' => $admin->id, 'status' => Auditoria::STATUS_EM_ANDAMENTO]);
 
@@ -82,8 +78,6 @@ class PerfisTest extends TestCase
             '{categoria}' => $categoria->id,
             '{item}' => $item->id,
             '{id}' => $item->id,
-            '{fornecedor}' => $fornecedor->id,
-            '{notaFiscal}' => $nota->id,
             '{equipamento}' => $equipamento->id,
             '{auditoria}' => $auditoria->id,
             '{clinica}' => Clinica::where('sede', true)->value('id'),

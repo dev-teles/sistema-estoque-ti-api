@@ -30,10 +30,6 @@ class MovimentacaoResource extends JsonResource
                 'id' => $this->user->id,
                 'name' => $this->user->name,
             ]),
-            'nota_fiscal' => $this->whenLoaded('notaFiscal', fn () => $this->notaFiscal ? [
-                'id' => $this->notaFiscal->id,
-                'numero' => $this->notaFiscal->numero,
-            ] : null),
             'clinica_id' => $this->clinica_id,
             'clinica' => $this->whenLoaded('clinica', fn () => $this->clinica ? [
                 'id' => $this->clinica->id,

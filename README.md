@@ -102,9 +102,8 @@ Nunca envie o `.env` para o GitHub.
 | Equipamentos | Notebooks, impressoras e outros, por patrimônio, setor e pessoa, com importação e exportação de planilha |
 | Retiradas | Reserva de itens, entrega e cancelamento, com busca de chamado no Auvo |
 | Histórico | Movimentações, estorno, lista de compras e fechamento mensal em planilha |
+| Inventário | Contagem cega do estoque de uma categoria, comparação com o sistema e ajuste dos saldos |
 | Equipe de TI | Contas, perfis e registro de acessos. Só para administradores |
-
-A API também tem fornecedores, notas fiscais e auditoria de inventário, que ainda não têm tela.
 
 ### Perfis
 
@@ -114,9 +113,9 @@ Dois perfis: **Operador de TI** (guardado como `gestor`, o antigo Gestor de TI) 
 | --- | --- | --- |
 | Consultar o estoque, dar entrada e saída; reservar, entregar e cancelar retiradas | sim | sim |
 | Cadastrar, editar, excluir e importar equipamentos | sim | sim |
-| Cadastrar, editar e inativar itens; categorias, fornecedores e clínicas | sim | sim |
-| Estornar, consultar e registrar notas fiscais, gerar relatórios | sim | sim |
-| Contar, iniciar, conferir e finalizar auditorias | sim | sim |
+| Cadastrar, editar e inativar itens; categorias e clínicas | sim | sim |
+| Estornar e gerar relatórios | sim | sim |
+| Iniciar, contar, conferir e finalizar inventários | sim | sim |
 | Gerenciar contas e ver o registro de acessos | não | sim |
 
 ## Regras principais
@@ -145,7 +144,7 @@ A planilha precisa ser `.xlsx`, ter até 2 MB e 2.000 equipamentos, com as colun
 - Login por JWT com validade de 8 horas, em cookie `HttpOnly`. As sessões ativas ficam no cache: **limpar o cache da API (`cache:clear` ou `optimize:clear`) desconecta todos os usuários**.
 - Trocar a senha encerra as outras sessões da conta. Desativar uma conta também encerra as sessões.
 - Limite de tentativas de login por IP e por conta.
-- Contatos de fornecedores, destino e justificativa das movimentações, observações de reservas, notas e auditorias, e o IP dos acessos ficam criptografados no banco.
+- Destino e justificativa das movimentações, observações de reservas e auditorias, e o IP dos acessos ficam criptografados no banco.
 - Logins, falhas, saídas e acessos negados ficam no registro de acessos.
 
 ## Implantação

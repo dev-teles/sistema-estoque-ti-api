@@ -9,10 +9,8 @@ use App\Http\Controllers\ClinicaController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EquipamentoController;
 use App\Http\Controllers\EstoqueController;
-use App\Http\Controllers\FornecedorController;
 use App\Http\Controllers\LogAcessoController;
 use App\Http\Controllers\MovimentacaoController;
-use App\Http\Controllers\NotaFiscalController;
 use App\Http\Controllers\RelatorioController;
 use App\Http\Controllers\ReservaController;
 use App\Http\Controllers\UsuarioController;
@@ -55,16 +53,7 @@ Route::middleware(['auth:jwt', 'throttle:api'])->group(function () {
     Route::post('categorias', [CategoriaController::class, 'store']);
     Route::put('categorias/{categoria}', [CategoriaController::class, 'update']);
 
-    // 3. Fornecedores e notas fiscais de TI
-    Route::get('fornecedores', [FornecedorController::class, 'index']);
-    Route::post('fornecedores', [FornecedorController::class, 'store']);
-    Route::put('fornecedores/{fornecedor}', [FornecedorController::class, 'update']);
-
-    Route::get('notas-fiscais', [NotaFiscalController::class, 'index']);
-    Route::get('notas-fiscais/{notaFiscal}', [NotaFiscalController::class, 'show']);
-    Route::post('notas-fiscais', [NotaFiscalController::class, 'store']);
-
-    // 3b. Clínicas atendidas e a Sede (destino das baixas)
+    // 3. Clínicas atendidas e a Sede (destino das baixas)
     Route::get('clinicas', [ClinicaController::class, 'index']);
     Route::post('clinicas', [ClinicaController::class, 'store']);
     Route::put('clinicas/{clinica}', [ClinicaController::class, 'update']);

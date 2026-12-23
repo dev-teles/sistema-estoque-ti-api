@@ -54,13 +54,11 @@ class EstoqueController extends Controller
         $dados = $request->validate([
             'item_id' => ['required', $this->existe('itens', true)],
             'quantidade' => ['required', 'integer', 'min:1', 'max:1000000'],
-            'nota_fiscal_id' => ['nullable', $this->existe('notas_fiscais')],
             'valor_unitario' => ['nullable', 'numeric', 'min:0', 'max:'.self::MAX_VALOR],
             'justificativa' => ['nullable', 'string', 'max:500'],
         ]);
 
         $mov = $this->ledger->entrada(Item::findOrFail($dados['item_id']), (int) $dados['quantidade'], [
-            'nota_fiscal_id' => $dados['nota_fiscal_id'] ?? null,
             'valor_unitario' => $dados['valor_unitario'] ?? null,
             'justificativa' => $dados['justificativa'] ?? null,
         ]);

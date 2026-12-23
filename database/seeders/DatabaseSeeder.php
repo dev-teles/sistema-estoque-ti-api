@@ -5,9 +5,7 @@ namespace Database\Seeders;
 use App\Enums\Role;
 use App\Models\Categoria;
 use App\Models\Clinica;
-use App\Models\Fornecedor;
 use App\Models\Item;
-use App\Models\NotaFiscal;
 use App\Models\User;
 use App\Services\LedgerService;
 use Illuminate\Database\Seeder;
@@ -30,10 +28,6 @@ class DatabaseSeeder extends Seeder
         User::forceCreate(['name' => 'Admin TI', 'email' => 'admin@estoque.local', 'password' => 'password', 'role' => Role::Admin]);
         $gestorTi = User::forceCreate(['name' => 'Operadora de TI', 'email' => 'gestor.ti@estoque.local', 'password' => 'password', 'role' => Role::Gestor]);
         $operTi = User::forceCreate(['name' => 'Operador de Suporte TI', 'email' => 'operador.ti@estoque.local', 'password' => 'password', 'role' => Role::Gestor]);
-
-        $fornTech = Fornecedor::create(['nome' => 'TechDistribuidora Hardware Ltda', 'cnpj' => '12345678000190', 'contato_nome' => 'Carla Mendes', 'email' => 'vendas@techdist.com.br', 'telefone' => '(11) 4002-8922']);
-        $fornCabo = Fornecedor::create(['nome' => 'Conecta Cabos e Redes', 'cnpj' => '98765432000110', 'contato_nome' => 'Rui Alves', 'email' => 'comercial@conectacabos.com.br', 'telefone' => '(11) 3555-0199']);
-        $fornInfra = Fornecedor::create(['nome' => 'InfraServer Componentes S.A.', 'cnpj' => '11222333000144', 'contato_nome' => 'Marcos Rocha', 'email' => 'corporativo@infraserver.com.br', 'telefone' => '(21) 3333-1000']);
 
         $catalogoTi = [
             'Periféricos' => [
@@ -63,7 +57,6 @@ class DatabaseSeeder extends Seeder
             'Sala de Reuniões 02 (Expansão)',
         ];
 
-        $fornecedores = [$fornTech, $fornCabo, $fornInfra];
         $ledger = app(LedgerService::class);
         mt_srand(crc32('ESTOQUE_TI')); // determinístico
 
@@ -97,19 +90,9 @@ class DatabaseSeeder extends Seeder
             }
         }
 
-        // Entrada inicial via NF.
-        $nf = NotaFiscal::forceCreate([
-            'fornecedor_id' => $fornecedores[0]->id,
-            'user_id' => $gestorTi->id,
-            'numero' => (string) mt_rand(10000, 99999),
-            'serie' => '1',
-            'data_emissao' => now()->subDays(2)->toDateString(),
-        ]);
+        // Entrada inicial do estoque.
         foreach ($itens as $i) {
-            $ledger->entrada($i['item'], $i['entrada'], [
-                'nota_fiscal_id' => $nf->id,
-                'valor_unitario' => mt_rand(25, 450),
-            ]);
+            $ledger->entrada($i['item'], $i['entrada'], ['valor_unitario' => mt_rand(25, 450)]);
         }
 
         // ~45 dias de operação: saídas diárias e reposição.
@@ -135,19 +118,10 @@ class DatabaseSeeder extends Seeder
             }
 
             if ($dia === 20) {
+                // Reposição de parte dos itens
                 auth()->setUser($gestorTi);
-                $nf2 = NotaFiscal::forceCreate([
-                    'fornecedor_id' => $fornecedores[1]->id,
-                    'user_id' => $gestorTi->id,
-                    'numero' => (string) mt_rand(10000, 99999),
-                    'serie' => '1',
-                    'data_emissao' => now()->toDateString(),
-                ]);
                 foreach (array_slice($itens, 0, 5) as $i) {
-                    $ledger->entrada($i['item'], (int) ceil($i['entrada'] / 2), [
-                        'nota_fiscal_id' => $nf2->id,
-                        'valor_unitario' => mt_rand(25, 450),
-                    ]);
+                    $ledger->entrada($i['item'], (int) ceil($i['entrada'] / 2), ['valor_unitario' => mt_rand(25, 450)]);
                 }
             }
         }

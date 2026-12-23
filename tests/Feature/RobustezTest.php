@@ -40,7 +40,7 @@ class RobustezTest extends TestCase
 
     public static function listagensComBusca(): array
     {
-        return [['catalogo'], ['estoque'], ['reservas'], ['fornecedores'], ['notas-fiscais'], ['usuarios']];
+        return [['catalogo'], ['estoque'], ['reservas'], ['usuarios']];
     }
 
     public function test_textos_enviados_como_lista_sao_recusados_na_validacao(): void
@@ -48,8 +48,7 @@ class RobustezTest extends TestCase
         $this->postJson('/api/auth/login', ['email' => ['a@a.com'], 'password' => 'x'])->assertStatus(422);
 
         $this->actingAs(User::factory()->gestor()->create(), 'jwt');
-        $this->postJson('/api/fornecedores', ['nome' => 'Loja', 'cnpj' => ['1']])->assertStatus(422);
-        $this->postJson('/api/notas-fiscais', ['numero' => '1', 'serie' => ['1']])->assertStatus(422);
+        $this->postJson('/api/clinicas', ['nome' => ['SupraMed']])->assertStatus(422);
     }
 
     public function test_login_com_email_enorme_e_recusado_sem_erro_interno(): void
@@ -99,8 +98,6 @@ class RobustezTest extends TestCase
             ->assertStatus(422)->assertJsonValidationErrors('quantidade_minima');
         $this->postJson('/api/estoque/entrada', ['item_id' => $item->id, 'quantidade' => 1, 'valor_unitario' => 1e12])
             ->assertStatus(422)->assertJsonValidationErrors('valor_unitario');
-        $this->postJson('/api/notas-fiscais', ['valor_total' => 1e12, 'itens' => [['item_id' => $item->id, 'quantidade' => 1, 'valor_unitario' => 1e12]]])
-            ->assertStatus(422)->assertJsonValidationErrors(['valor_total', 'itens.0.valor_unitario']);
     }
 
     public function test_listagens_tem_ordem_unica_entre_paginas(): void
