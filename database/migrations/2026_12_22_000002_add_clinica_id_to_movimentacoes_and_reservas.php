@@ -28,9 +28,11 @@ return new class extends Migration
             $table->dropConstrainedForeignId('clinica_id');
         });
 
+        // No MySQL o índice composto sustenta a chave estrangeira: ela sai primeiro, senão o índice não pode ser apagado.
         Schema::table('movimentacoes', function (Blueprint $table) {
+            $table->dropForeign(['clinica_id']);
             $table->dropIndex(['clinica_id', 'created_at']);
-            $table->dropConstrainedForeignId('clinica_id');
+            $table->dropColumn('clinica_id');
         });
     }
 };
